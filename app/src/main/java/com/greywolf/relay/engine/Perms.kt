@@ -18,20 +18,20 @@ import com.greywolf.relay.core.Rule
 import com.greywolf.relay.core.Catalog
 
 /** Words and plumbing for each Android permission Relay can ask for. */
-data class PermInfo(val perm: Perm, val title: String, val why: String, val icon: String)
+data class PermInfo(val perm: Perm, val title: String, val why: String, val icon: String, val short: String = title)
 
 object Perms {
     val info: Map<Perm, PermInfo> = listOf(
         PermInfo(Perm.NOTIFICATIONS, "Notifications", "So “Send notification” actions can reach you.", "bell"),
-        PermInfo(Perm.BATTERY, "Run in the background", "Stops Android (and OnePlus) from putting Relay to sleep.", "battery"),
-        PermInfo(Perm.OVERLAY, "Display over other apps", "Needed for the PIN lock screen and to open apps or links.", "lock"),
-        PermInfo(Perm.EXACT_ALARMS, "Alarms & reminders", "Lets time-of-day rules fire on the minute.", "clock"),
+        PermInfo(Perm.BATTERY, "Run in the background", "Stops Android (and OnePlus) from putting Relay to sleep.", "battery", "Battery"),
+        PermInfo(Perm.OVERLAY, "Display over other apps", "Needed for the PIN lock screen and to open apps or links.", "lock", "Overlay"),
+        PermInfo(Perm.EXACT_ALARMS, "Alarms & reminders", "Lets time-of-day rules fire on the minute.", "clock", "Alarms"),
         PermInfo(Perm.BLUETOOTH, "Nearby devices", "Sees which Bluetooth devices connect, like your car or buds.", "bluetooth"),
         PermInfo(Perm.LOCATION, "Location", "Android only shares the Wi-Fi network name with location access.", "wifi"),
-        PermInfo(Perm.BACKGROUND_LOCATION, "Location all the time", "So Wi-Fi rules work while Relay is in the background.", "wifi"),
-        PermInfo(Perm.DND_ACCESS, "Do Not Disturb access", "To change Do Not Disturb and the ringer mode.", "moon"),
-        PermInfo(Perm.WRITE_SETTINGS, "Modify system settings", "To set screen brightness.", "sun"),
-        PermInfo(Perm.NOTIFICATION_ACCESS, "Notification access", "To react when an app posts a notification.", "bell"),
+        PermInfo(Perm.BACKGROUND_LOCATION, "Location all the time", "So Wi-Fi rules work while Relay is in the background.", "wifi", "Location"),
+        PermInfo(Perm.DND_ACCESS, "Do Not Disturb access", "To change Do Not Disturb and the ringer mode.", "moon", "DND access"),
+        PermInfo(Perm.WRITE_SETTINGS, "Modify system settings", "To set screen brightness.", "sun", "Settings access"),
+        PermInfo(Perm.NOTIFICATION_ACCESS, "Notification access", "To react when an app posts a notification.", "bell", "Notif. access"),
         PermInfo(Perm.ACCESSIBILITY, "Accessibility", "To notice when you open or close an app. Relay reads nothing else.", "apps"),
     ).associateBy { it.perm }
 

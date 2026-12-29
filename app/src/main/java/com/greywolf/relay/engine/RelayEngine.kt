@@ -112,7 +112,7 @@ object RelayEngine {
             val r = Runner(AndroidPerformer(app), { Device.snapshot(app, vars.toMap()) }, vars, onVarsChanged = { store.setVars(it) }).run(d.rule.actions)
             val outcome = when { test -> Outcome.TEST; r.failures > 0 && r.failures >= d.rule.actions.size -> Outcome.FAILED; else -> Outcome.RAN }
             store.markRun(d.rule.id, now)
-            store.addLog(LogEntry(d.rule.id, d.rule.name, now, outcome, cause, d.lines + r.lines))
+            store.addLog(LogEntry(d.rule.id, d.rule.name, now, outcome, cause, d.lines + (if (d.lines.isNotEmpty() && r.lines.isNotEmpty()) listOf("—") else emptyList()) + r.lines))
         }
     }
 

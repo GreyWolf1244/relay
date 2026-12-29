@@ -184,7 +184,7 @@ fun BlockRow(
             when {
                 missing.isNotEmpty() -> Text(missingHint(missing.first()), style = T.small, color = C.Warn)
                 def?.limitation != null -> Text("Limited by Android", style = T.small, color = C.Muted)
-                else -> Text(def?.title ?: b.type, style = T.small, color = C.Muted, maxLines = 1)
+                else -> Text(subtitle(b), style = T.small, color = C.Muted, maxLines = 1)
             }
         }
         var open by remember { mutableStateOf(false) }
@@ -193,6 +193,13 @@ fun BlockRow(
             DropdownMenu(open, { open = false }, Modifier.background(C.Raised)) { menu { open = false } }
         }
     }
+}
+
+/** The block's type name, or its category when the sentence already says the same thing ("Charging" / "Charging"). */
+fun subtitle(b: Block): String {
+    val d = b.def ?: return b.type
+    val first = { s: String -> s.lowercase().split(' ', '-').firstOrNull { it.isNotBlank() } ?: "" }
+    return if (first(d.title) == first(Catalog.sentence(b))) d.cat.label else d.title
 }
 
 fun missingHint(p: Param) = when (p.kind) {

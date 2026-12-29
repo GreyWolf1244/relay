@@ -131,11 +131,11 @@ class ScreenshotTest {
             Box(Modifier.weight(1f)) {
                 ActivityScreen(listOf(
                     LogEntry("car", "Car mode", now - 14 * M, Outcome.RAN, "Camry Audio connected",
-                        listOf("✓ Wi-Fi is off", "ANY of:", "  ✓ between 6:00 AM and 10:00 PM", "  ✗ charging", "✓ play music", "✓ media volume 80%  (12/15)",
+                        listOf("✓ Wi-Fi is off", "ANY of:", "  ✓ between 6:00 AM and 10:00 PM", "  ✗ charging", "—", "✓ play music", "✓ media volume 80%  (12/15)",
                             "If battery is 0–30% → no", "  ✓ notify “Car mode”")),
                     LogEntry("home", "Leaving home", now - 52 * M, Outcome.SKIPPED, "left Wi-Fi Drew Home", listOf("✗ not charging")),
-                    LogEntry("hp", "Headphones → music", now - 3 * 3600_000L, Outcome.RAN, "headphones connected", listOf("✓ nothing is playing", "✓ media volume 50%", "✓ play music")),
-                    LogEntry("bed", "Bedtime lock", now - 20 * 3600_000L, Outcome.FAILED, "scheduled time", listOf("✓ not charging", "✗ lock with PIN: needs “Display over other apps”")),
+                    LogEntry("hp", "Headphones → music", now - 3 * 3600_000L, Outcome.RAN, "headphones connected", listOf("✓ nothing is playing", "—", "✓ media volume 50%", "✓ play music")),
+                    LogEntry("bed", "Bedtime lock", now - 20 * 3600_000L, Outcome.FAILED, "scheduled time", listOf("✓ not charging", "—", "✗ lock with PIN: needs “Display over other apps”")),
                     LogEntry("torch", "Flashlight", now - 26 * 3600_000L, Outcome.TEST, "Test run", listOf("✓ toggle flashlight  (on)")),
                 ), now, {})
             }

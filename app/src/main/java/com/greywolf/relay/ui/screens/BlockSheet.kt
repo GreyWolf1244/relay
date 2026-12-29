@@ -63,7 +63,7 @@ fun BlockEditor(block: Block, lists: PickLists, onSave: (Block) -> Unit, onRemov
         }
         def.params.forEach { p ->
             Spacer(Modifier.height(20.dp))
-            Text(p.label + if (p.optional) "  ·  optional" else "", style = T.label.copy(letterSpacing = T.label.letterSpacing), color = C.Muted,
+            Text((p.label + if (p.optional) "  ·  optional" else "").uppercase(), style = T.label, color = C.Muted,
                 modifier = Modifier.padding(bottom = 8.dp))
             ParamField(p, b, lists, { b = it }, onGrantBt, pinA, pinB, { pinA = it }, { pinB = it })
             if (p.hint.isNotBlank() && p.kind !is PKind.BtDevice && p.kind !is PKind.Ssid && p.kind !is PKind.App)

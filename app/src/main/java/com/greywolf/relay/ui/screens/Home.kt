@@ -99,16 +99,15 @@ fun RuleCard(row: RuleRow, now: Long, onToggle: (Boolean) -> Unit, onOpen: () ->
             Spacer(Modifier.width(12.dp))
             Toggle(r.enabled, onToggle)
         }
-        Row(Modifier.padding(start = 54.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (row.missing.isNotEmpty()) {
-                Chip("Needs ${Perms.info[row.missing.first()]?.title ?: "permission"}" + if (row.missing.size > 1) " +${row.missing.size - 1}" else "",
-                    Tone.Warn, icon = "warn", modifier = Modifier.weight(1f, fill = false))
-                Spacer(Modifier.width(8.dp))
+        FlowRow(Modifier.padding(start = 54.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val shorts = row.missing.mapNotNull { Perms.info[it]?.short }.distinct()
+            if (shorts.isNotEmpty()) {
+                Chip("Needs ${shorts.first()}" + if (shorts.size > 1) " +${shorts.size - 1}" else "", Tone.Warn, icon = "warn")
             } else if (incomplete(r)) {
-                Chip("Finish setting it up", Tone.Warn, icon = "edit", modifier = Modifier.weight(1f, fill = false))
-                Spacer(Modifier.width(8.dp))
+                Chip("Finish setting up", Tone.Warn, icon = "edit")
             }
-            Text(if (r.lastRunAt > 0) "Ran ${Fmt.ago(now, r.lastRunAt)}" else "Hasn't run yet", style = T.small, color = C.Muted, maxLines = 1)
+            Text(if (r.lastRunAt > 0) "Ran ${Fmt.ago(now, r.lastRunAt)}" else "Hasn't run yet", style = T.small, color = C.Muted, maxLines = 1,
+                modifier = Modifier.align(Alignment.CenterVertically))
         }
     }
 }
@@ -188,7 +187,7 @@ fun LogCard(e: LogEntry, now: Long, expanded: Boolean, onClick: () -> Unit, modi
     val (icon, tint, word) = when (e.outcome) {
         Outcome.RAN -> Triple("check", C.Good, "Ran")
         Outcome.TEST -> Triple("play", C.Accent, "Test run")
-        Outcome.SKIPPED -> Triple("dot", C.Muted, "Skipped")
+        Outcome.SKIPPED -> Triple("skip", C.Muted, "Skipped")
         Outcome.FAILED -> Triple("warn", C.Bad, "Failed")
     }
     val partial = e.outcome == Outcome.RAN && e.lines.any { it.trimStart().startsWith("✗") && it.contains(": ") }
@@ -198,7 +197,7 @@ fun LogCard(e: LogEntry, now: Long, expanded: Boolean, onClick: () -> Unit, modi
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(e.ruleName, style = T.bodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("$word${if (partial) " with errors" else ""} · ${e.cause}", style = T.small, color = C.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("$word${if (partial) " with errors" else ""}" + (if (e.cause.equals(word, true)) "" else " · ${e.cause}"), style = T.small, color = C.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
             Text(Fmt.ago(now, e.at), style = T.small, color = C.Muted)
@@ -207,9 +206,12 @@ fun LogCard(e: LogEntry, now: Long, expanded: Boolean, onClick: () -> Unit, modi
         AnimatedVisibility(expanded && e.lines.isNotEmpty()) {
             Column(Modifier.padding(start = 46.dp, top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.Bg).padding(12.dp)) {
                 e.lines.forEach { l ->
+                    if (l == "—") { Box(Modifier.padding(vertical = 7.dp).fillMaxWidth().height(1.dp).background(C.Line)); return@forEach }
+                    val t = l.trimStart()
                     val c = when {
-                        l.trimStart().startsWith("✓") -> C.Sub
-                        l.trimStart().startsWith("✗") -> if (e.outcome == Outcome.SKIPPED) C.Sub else C.Bad
+                        t.startsWith("✓") -> C.Sub
+                        t.startsWith("✗") && t.contains(": ") -> C.Bad     // an action that failed
+                        t.startsWith("✗") -> C.Muted                        // a condition that didn't hold
                         else -> C.Muted
                     }
                     Text(l, style = T.mono, color = c)

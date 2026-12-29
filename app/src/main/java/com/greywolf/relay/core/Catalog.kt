@@ -215,7 +215,7 @@ object Catalog {
                 Param("message", "Message", PKind.Text, "Phone's resting.", optional = true),
                 Param("auto", "Unlock by itself after", PKind.Number(0, 720, "min"), "0", hint = "0 = only with the PIN"),
             ), setOf(Perm.OVERLAY), icon = "lock",
-            limitation = "Covers everything except the notification shade and emergency calls; Safe mode or a restart from the power menu still gets past it.") {
+            limitation = "Covers every app and comes back after a restart, but not the notification shade. Starting the phone in Safe mode turns it off: your way out if you forget the PIN.") {
             "lock with PIN"
         },
         BlockDef("launch", Kind.ACTION, Cat.APPS, "Open app", "Launch an app.",
