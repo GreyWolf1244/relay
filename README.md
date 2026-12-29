@@ -69,6 +69,11 @@ Signer SHA-256: `f1185ae61a2fa433f4795f1f4ced60d9f9b73ae1c41e03880bc2fc11e1fbd76
 - **1.0.0** (versionCode 1, Dec 29, 2026, commit 4d26d52): `release/Relay-1.0.0.apk` (1.87 MB, sha256 210e8bec…4c9f), published through Uplink.
   Drive (anyone with the link): https://drive.google.com/file/d/1vlbdFlPSB6OEqTocNBMiivPbS7BGdTH0/view . Not yet tried on the phone.
 
+- **1.1.0** (versionCode 2, Dec 29, 2026, commit 544565a): watch companion + Notify watch. `release/Relay-1.1.0.apk` (2.19 MB, sha256 8f39e449…3050), published through Uplink.
+  Drive: https://drive.google.com/file/d/1zWmzy0T3yHUcfArUMGRlYJW-uR9v1tD7/view
+- **Watch 1.0.0** (versionCode 1, same commit): `release/Relay-Watch-1.0.0.apk` (3.30 MB, sha256 3a10da4d…c490), published on the watch's Uplink channel.
+  Drive (anyone with the link): https://drive.google.com/file/d/1WA9N3EBhnA9jwiSR0Jho6oV_VG2ziyKL/view . First install: `WATCH_SETUP.md`.
+
 ## Uplink (in-app updates)
 Watch app channel ("Uplink - Relay Watch"): folder `1rM2gkCcZCg8VUoiDdaSFlAts_afCK7gw`, manifest `1NNsyi71cJVa3VOr3YlEF9im-5smgPwc_` (same signer). Publish a watch release with `./publish_watch.sh release/Relay-Watch-X.Y.Z.apk "note"` (bump `versionCode` in `wear/build.gradle.kts`; the phone reads this manifest to say when the watch is out of date).
 
@@ -78,4 +83,4 @@ Same module and wording as Ebb: Settings › Updates (Uplink), **Check uplink**,
 - Publish: bump versionCode/versionName → push → sign the ci-out APK → `./publish_update.sh release/Relay-X.Y.Z.apk "note" "note"` (needs gws on fyrefox.drew@gmail.com).
 
 ## Screenshots
-`./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'` → `app/build/screenshots/` (CI: `ci-out` branch). Copies per release in `screenshots/<version>/`.
+`./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'` → `app/build/screenshots/`; watch (round, 227 dp): `./gradlew :wear:recordRoborazziDebug --tests '*WearScreenshotTest*'` → `wear/build/screenshots/` (CI: `ci-out` branch, watch under `wear/`). Copies per release in `screenshots/<version>/` (1.1.0: phone 11–18, `watch/w01–w07`).
