@@ -9,6 +9,12 @@ import com.greywolf.relay.engine.Live
 import com.greywolf.relay.engine.Perms
 import com.greywolf.relay.engine.RelayEngine
 import com.greywolf.relay.engine.RelayService
+import com.greywolf.relay.engine.Delivery
+import com.greywolf.relay.engine.WatchLink
+import com.greywolf.relay.link.LanPeer
+import com.greywolf.relay.link.PairRecord
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.greywolf.relay.ui.screens.PickLists
 import com.greywolf.relay.ui.screens.Picked
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,8 +130,26 @@ class RelayViewModel(app: Application) : AndroidViewModel(app) {
             currentSsid = Live.ssid ?: Device.currentSsid(ctx),
             vars = (vars.value.keys + rules.value.flatMap { r -> r.allBlocks().filter { it.type == "set_var" }.map { it.p("name") } })
                 .filter { it.isNotBlank() }.distinct().sorted(),
+            rules = rules.value.map { it.id to it.name.ifBlank { "Untitled rule" } },
         )
     }
+
+    // ---- watch ----
+    val watch = WatchLink.state
+
+    fun refreshWatch() { viewModelScope.launch { WatchLink.refresh(getApplication()) } }
+
+    fun sendWatchTest(done: (Delivery) -> Unit) { viewModelScope.launch { done(WatchLink.sendTest(getApplication())) } }
+
+    fun findPairingWatches(done: (List<LanPeer>) -> Unit) { viewModelScope.launch { done(WatchLink.findPairingWatches(getApplication())) } }
+
+    fun pairWatch(peer: LanPeer, pin: String, done: (Result<PairRecord>) -> Unit) {
+        viewModelScope.launch { done(runCatching { WatchLink.pair(getApplication(), peer, pin) }) }
+    }
+
+    fun unpairWatch() = WatchLink.unpair(getApplication())
+    fun retryWatchQueue() = WatchLink.flushNow(getApplication())
+    fun clearWatchQueue() = WatchLink.clearQueue(getApplication())
 
     /** Permissions still missing that enabled rules need, plus the two every setup wants. */
     fun setupLeft(g: Map<Perm, Boolean>, rs: List<Rule>): Int {

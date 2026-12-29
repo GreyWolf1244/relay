@@ -231,10 +231,13 @@ data class SettingsUi(
     val updatesSummary: String,
     val vars: Map<String, String>,
     val version: String,
+    val watch: String = "",
+    val watchAttention: Boolean = false,
 )
 
 @Composable
-fun SettingsScreen(s: SettingsUi, onEngine: (Boolean) -> Unit, onPerms: () -> Unit, onBattery: () -> Unit, onUpdates: () -> Unit, onClearVars: () -> Unit) {
+fun SettingsScreen(s: SettingsUi, onEngine: (Boolean) -> Unit, onPerms: () -> Unit, onBattery: () -> Unit, onUpdates: () -> Unit, onClearVars: () -> Unit,
+                   onWatch: () -> Unit = {}) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
         item { Text("Settings", style = T.display, modifier = Modifier.statusBarsPadding().padding(top = 22.dp, bottom = 20.dp)) }
         item {
@@ -251,6 +254,14 @@ fun SettingsScreen(s: SettingsUi, onEngine: (Boolean) -> Unit, onPerms: () -> Un
                 Divider(Modifier.padding(start = 66.dp))
                 ListRow("Keep Relay running", if (s.batteryOk) "Battery: unrestricted" else "OnePlus may stop Relay in the background", "battery", onClick = onBattery,
                     trailing = { if (!s.batteryOk) Chip("Fix", Tone.Warn) else Icon(Ico.get("chevron"), null, tint = C.Muted, modifier = Modifier.size(18.dp)) })
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+        item {
+            SectionLabel("Watch")
+            RCard(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+                ListRow("Watch", s.watch.ifBlank { "Pair your watch" }, "watch", onClick = onWatch,
+                    trailing = { if (s.watchAttention) Chip("Update", Tone.Accent) else Icon(Ico.get("chevron"), null, tint = C.Muted, modifier = Modifier.size(18.dp)) })
             }
             Spacer(Modifier.height(18.dp))
         }

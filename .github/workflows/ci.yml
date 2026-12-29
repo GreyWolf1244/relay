@@ -21,16 +21,24 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest --tests '*EngineTest*' --tests '*ModelTest*' --console=plain
       - name: Uplink unit tests
         run: ./gradlew :uplink:testDebugUnitTest --console=plain
+      - name: Watch link unit tests (protocol, PIN pairing, sealed messages)
+        run: ./gradlew :link:testDebugUnitTest --console=plain
       - name: Record Compose screenshots (Roborazzi)
         run: ./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*' --console=plain
         continue-on-error: true
-      - name: Release APK (unsigned; signed offline with the Relay release key)
-        run: ./gradlew :app:assembleRelease --console=plain
+      - name: Record watch screenshots (Roborazzi, round)
+        run: ./gradlew :wear:recordRoborazziDebug --tests '*WearScreenshotTest*' --console=plain
+        continue-on-error: true
+      - name: Release APKs (unsigned; signed offline with the Relay release key)
+        run: ./gradlew :app:assembleRelease :wear:assembleRelease --console=plain
       - name: Publish outputs to the ci-out branch
         if: always()
         run: |
           mkdir -p /tmp/out && cp -r app/build/screenshots /tmp/out/ 2>/dev/null || true
           cp app/build/outputs/apk/release/*.apk /tmp/out/ 2>/dev/null || true
+          mkdir -p /tmp/out/wear && cp -r wear/build/screenshots /tmp/out/wear/ 2>/dev/null || true
+          cp wear/build/outputs/apk/release/*.apk /tmp/out/wear/ 2>/dev/null || true
+          mkdir -p /tmp/out/reports/link && cp -r link/build/test-results /tmp/out/reports/link/ 2>/dev/null || true
           mkdir -p /tmp/out/reports && cp -r app/build/test-results /tmp/out/reports/ 2>/dev/null || true
           cp -r app/build/reports/tests /tmp/out/reports/html 2>/dev/null || true
           mkdir -p /tmp/out/reports/uplink && cp -r uplink/build/test-results /tmp/out/reports/uplink/ 2>/dev/null || true

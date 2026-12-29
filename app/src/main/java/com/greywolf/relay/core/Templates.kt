@@ -48,6 +48,13 @@ object Templates {
                 triggers = listOf(b("wifi_disconnect")),
                 actions = listOf(act("ringer", "mode" to "normal"), act("notify", "title" to "Left home", "text" to "Ringer's back on.")))
         },
+        Template("watch_battery", "Battery on your wrist", "Phone drops to 15% while unplugged → a double buzz on your watch.", "watch") {
+            Rule(name = "Battery on your wrist", icon = "watch",
+                triggers = listOf(b("battery", "dir" to "below", "level" to "15")),
+                condition = Cond.Group(true, listOf(leaf("c_charging", "state" to "no"))),
+                actions = listOf(act("watch_notify", "title" to "Phone at {battery}%", "text" to "Plug it in when you can.", "vibe" to "double",
+                    "icon" to "battery", "color" to "amber", "dismiss" to "yes")))
+        },
         Template("torch", "Flashlight button", "A home-screen shortcut and tile that toggles the flashlight.", "flashlight") {
             Rule(name = "Flashlight", icon = "flashlight", triggers = listOf(b("manual")), actions = listOf(act("flashlight", "mode" to "toggle")))
         },

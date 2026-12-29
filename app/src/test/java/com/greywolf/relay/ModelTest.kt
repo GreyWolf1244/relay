@@ -82,7 +82,7 @@ class ModelTest {
     }
 
     @Test fun templatesAreUsable() {
-        assertTrue(Templates.all.size in 4..6)
+        assertTrue(Templates.all.size in 4..8)
         Templates.all.forEach { t ->
             val r = t.build()
             assertTrue(t.key, r.triggers.isNotEmpty() && r.actions.isNotEmpty())

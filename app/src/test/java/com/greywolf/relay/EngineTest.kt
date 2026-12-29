@@ -227,4 +227,26 @@ class EngineTest {
         assertEquals(listOf("lock"), Catalog.search(Kind.ACTION, "pin").map { it.type })
         assertTrue(Catalog.search(Kind.TRIGGER, "bluetooth").map { it.type }.containsAll(listOf("bt_connect", "bt_disconnect")))
     }
+
+    // ---------------- watch ----------------
+    @Test fun notifyWatchBlock() = runBlocking {
+        val d = Catalog.byType.getValue("watch_notify")
+        assertEquals(Cat.WATCH, d.cat)
+        assertEquals("notify watch “Relay”", d.sentence(d.create()))
+        val withRun = d.create().with("title" to "Phone at {battery}%", "run" to "r1", "runName" to "Flashlight")
+        assertEquals("notify watch “Phone at {battery}%” + Flashlight button", Catalog.sentence(withRun))
+        assertTrue(Catalog.missing(d.create()).isEmpty())
+        assertEquals(listOf("watch_notify"), Catalog.search(Kind.ACTION, "watch").map { it.type })
+        // the runner hands it to the performer like any action
+        val f = Fake()
+        Runner(f, { home }, mutableMapOf(), sleep = {}).run(listOf(Step.Do(withRun)))
+        assertEquals(listOf("watch_notify:Phone at 18%"), f.done)
+    }
+
+    @Test fun watchTemplateIsComplete() {
+        val r = Templates.all.first { it.key == "watch_battery" }.build()
+        assertTrue(r.allBlocks().all { Catalog.missing(it).isEmpty() })
+        assertEquals("watch_notify", (r.actions.single() as Step.Do).block.type)
+        assertEquals("When battery drops to 15% · if not charging · then notify watch “Phone at {battery}%”", Summary.rule(r))
+    }
 }

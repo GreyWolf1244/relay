@@ -14,6 +14,7 @@ enum class Cat(val label: String, val icon: String) {
     SCREEN("Screen & lock", "lock"),
     WEB("Web", "globe"),
     LOGIC("Logic & variables", "branch"),
+    WATCH("Watch", "watch"),
 }
 
 /** What a block needs from Android. Checked and granted in the Permissions center (engine/Perms.kt). */
@@ -38,6 +39,12 @@ sealed interface PKind {
     /** A PIN typed by the user; only a salted hash is stored. */
     data object Pin : PKind
     data object Variable : PKind
+    /** Another rule; stores its id in the key and its name in "<key>Name". */
+    data object RuleRef : PKind
+    /** One of the watch notification icons (link/NoteIcons). */
+    data object IconPick : PKind
+    /** One of the watch notification colors (link/NoteColors). */
+    data object ColorPick : PKind
 }
 
 data class Param(val key: String, val label: String, val kind: PKind, val default: String = "", val hint: String = "", val optional: Boolean = false)
@@ -278,6 +285,20 @@ object Catalog {
             "wait ${Fmt.duration(it.int("seconds", 5))}"
         },
         BlockDef("stop", Kind.ACTION, Cat.LOGIC, "Stop", "End this run here (skip the remaining actions).", icon = "stop") { "stop" },
+        BlockDef("watch_notify", Kind.ACTION, Cat.WATCH, "Notify watch", "Buzz your watch with your own title and text. {battery}, {time} and {variables} work.",
+            listOf(
+                Param("title", "Title", PKind.Text, "Relay"),
+                Param("text", "Text", PKind.LongText, optional = true),
+                Param("vibe", "Vibration", choice("short" to "Short", "long" to "Long", "double" to "Double", "none" to "None"), "short"),
+                Param("icon", "Icon", PKind.IconPick, "bell"),
+                Param("color", "Color", PKind.ColorPick, "blue"),
+                Param("dismiss", "Dismiss button", choice("yes" to "Show", "no" to "Hide"), "yes"),
+                Param("run", "“Run rule” button", PKind.RuleRef, hint = "No button", optional = true),
+                Param("runLabel", "Button label", PKind.Text, hint = "Run", optional = true),
+            ), icon = "watch",
+            limitation = null) {
+            "notify watch ${quoted(it.p("title").ifBlank { "Relay" })}" + if (it.p("run").isNotBlank()) " + ${it.name("run", "a rule")} button" else ""
+        },
     )
 
     /** The structural If / Else step, shown in the action picker. Not a real block type. */

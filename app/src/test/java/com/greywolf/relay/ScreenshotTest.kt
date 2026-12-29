@@ -146,7 +146,7 @@ class ScreenshotTest {
     @Test fun settings() = shot("11_settings") {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                SettingsScreen(SettingsUi(true, 7, 11, false, "Relay 1.0.0 · Check uplink for new versions", mapOf("count" to "3", "reply" to "OK"), "1.0.0"), {}, {}, {}, {}, {})
+                SettingsScreen(SettingsUi(true, 7, 11, false, "Relay 1.1.0 · Check uplink for new versions", mapOf("count" to "3", "reply" to "OK"), "1.1.0", "Galaxy Watch4 (4FJK) · Bluetooth"), {}, {}, {}, {}, {})
             }
             BottomNav(Tabs, 2) {}
         }
@@ -169,6 +169,60 @@ class ScreenshotTest {
             BottomNav(Tabs, 0) {}
         }
     }
+
+    // ---------------- watch (1.1.0) ----------------
+    private val watchOk = com.greywolf.relay.engine.WatchState(
+        dlWatches = listOf(com.greywolf.relay.link.DataLayer.Node("n1", "Galaxy Watch4 (4FJK)", nearby = true)),
+        wifiPairedWith = "Galaxy Watch4", wifiLastSeen = now - 6 * M, watchVersionName = "1.0.0", watchVersionCode = 1,
+        latestWatchName = "1.0.0", latestWatchCode = 1, checkedAt = now)
+
+    @Test fun watch() = shot("14_watch") {
+        WatchScreen(watchOk, now, {}, {}, {}, {}, {}, {}, testResult = "✓ Delivered via Bluetooth")
+    }
+
+    /** Watch away from the phone, paired to another phone: Wi-Fi link only, a queue, and an out-of-date watch app. */
+    @Test fun watchWifiQueued() = shot("15_watch_wifi_queue") {
+        WatchScreen(com.greywolf.relay.engine.WatchState(wifiPairedWith = "Galaxy Watch4", wifiLastSeen = now - 40 * M, queued = 2,
+            watchVersionName = "1.0.0", watchVersionCode = 1, latestWatchName = "1.0.1", latestWatchCode = 2, checkedAt = now), now, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun notifyWatchEditor() = shot("16_notify_watch_action") {
+        Box(Modifier.fillMaxSize()) {
+            EditorScreen(carMode, emptyList(), EditorCallbacks())
+            Box(Modifier.fillMaxSize().background(C.Bg.copy(alpha = 0.7f)))
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.94f)
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(C.Surface).padding(top = 22.dp)) {
+                BlockEditor(b("watch_notify", "title" to "Phone at {battery}%", "text" to "Plug it in when you can.", "vibe" to "double",
+                    "icon" to "battery", "color" to "amber", "dismiss" to "yes", "run" to "torch", "runName" to "Flashlight", "runLabel" to "Torch"),
+                    PickLists(rules = listOf("car" to "Car mode", "torch" to "Flashlight", "bed" to "Bedtime lock")), {}, {})
+            }
+        }
+    }
+
+    /** The same editor on one tall canvas, so every field (down to the Run rule button) is checked. */
+    @Config(qualifiers = "w392dp-h1500dp-xhdpi")
+    @Test fun notifyWatchEditorFull() = shot("17_notify_watch_action_full") {
+        Column(Modifier.fillMaxSize().background(C.Surface).padding(top = 22.dp)) {
+            BlockEditor(b("watch_notify", "title" to "Phone at {battery}%", "text" to "Plug it in when you can.", "vibe" to "double",
+                "icon" to "battery", "color" to "amber", "dismiss" to "yes", "run" to "torch", "runName" to "Flashlight", "runLabel" to "Torch"),
+                PickLists(rules = listOf("car" to "Car mode", "torch" to "Flashlight", "bed" to "Bedtime lock")), {}, {})
+        }
+    }
+
+    @Test fun pairPin() = shot("18_pair_with_pin") {
+        Box(Modifier.fillMaxSize()) {
+            WatchScreen(com.greywolf.relay.engine.WatchState(checkedAt = now), now, {}, {}, {}, {}, {}, {})
+            Box(Modifier.fillMaxSize().background(C.Bg.copy(alpha = 0.7f)))
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(C.Surface).padding(top = 22.dp)) {
+                PairSheet({}, { _, _, _ -> }, {}, initial = PairStep.EnterPin(com.greywolf.relay.link.LanPeer("w", "192.168.1.40", 40123,
+                    mapOf("role" to "watch", "name" to "Galaxy Watch4 (4FJK)", "pairing" to "1"))), initialPin = "4829")
+            }
+        }
+    }
+
+    @Test fun watch_fs13() { fontScale = 1.3f; watch() }
+    @Test fun notifyWatch_fs13() { fontScale = 1.3f; notifyWatchEditor() }
 
     // large text (OnePlus users often run 1.1–1.3x)
     @Test fun rules_fs13() { fontScale = 1.3f; rules() }

@@ -20,10 +20,12 @@ android {
         applicationId = "com.greywolf.relay"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // Uplink manifest for Relay (stable channel) on Daniel's Google Drive, and the release key every update must carry
         buildConfigField("String", "UPLINK_MANIFEST_ID", "\"1c4IxNuwMLfjxKg8VX7FCFSzo9X7eF2mn\"")
+        // The watch app's Uplink manifest, read to tell when the watch app is out of date
+        buildConfigField("String", "WATCH_UPLINK_MANIFEST_ID", "\"1NNsyi71cJVa3VOr3YlEF9im-5smgPwc_\"")
         buildConfigField("String", "UPLINK_SIGNER_SHA256", "\"f1185ae61a2fa433f4795f1f4ced60d9f9b73ae1c41e03880bc2fc11e1fbd761\"")
     }
 
@@ -73,6 +75,7 @@ android {
 
 dependencies {
     implementation(project(":uplink"))
+    implementation(project(":link"))
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

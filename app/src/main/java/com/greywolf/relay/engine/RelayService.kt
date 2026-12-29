@@ -57,6 +57,7 @@ class RelayService : Service() {
         Notifs.channels(this)
         goForeground(Store.get(this).rules.value.count { it.enabled })
         registerAll()
+        runCatching { WatchLink.start(this) }
         // keep the notification count and the alarms in step with the rules
         scope.launch {
             val s = Store.get(this@RelayService)

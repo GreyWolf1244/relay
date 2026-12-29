@@ -2,3 +2,8 @@ Uplink (Relay, stable) created 2026-12-29
 folder id: 1jDMRE3NhIcQozLEwxw-jvD1DPou3wd50
 manifest file id: 1c4IxNuwMLfjxKg8VX7FCFSzo9X7eF2mn
 signer sha256: f1185ae61a2fa433f4795f1f4ced60d9f9b73ae1c41e03880bc2fc11e1fbd761
+
+Uplink (Relay Watch, stable) created 2026-12-29 — the Wear OS app (same package com.greywolf.relay, same key)
+folder id: 1rM2gkCcZCg8VUoiDdaSFlAts_afCK7gw
+manifest file id: 1NNsyi71cJVa3VOr3YlEF9im-5smgPwc_
+signer sha256: f1185ae61a2fa433f4795f1f4ced60d9f9b73ae1c41e03880bc2fc11e1fbd761

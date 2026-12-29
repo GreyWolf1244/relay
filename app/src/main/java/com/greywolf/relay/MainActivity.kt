@@ -36,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.greywolf.relay.core.*
+import com.greywolf.relay.engine.Delivery
 import com.greywolf.relay.engine.Perms
 import com.greywolf.relay.engine.RelayService
 import com.greywolf.relay.engine.ShortcutActivity
@@ -64,12 +65,14 @@ private sealed interface Screen {
     data class Editor(val id: String) : Screen
     data class Wizard(val page: Int) : Screen
     data object Updates : Screen
+    data object Watch : Screen
 }
 
 private sealed interface Sheet {
     data object NewRule : Sheet
     data class Pick(val kind: Kind, val ruleId: String, val groupUid: String? = null, val slot: StepSlot? = null) : Sheet
     data class Edit(val ruleId: String, val uid: String) : Sheet
+    data object PairWatch : Sheet
 }
 
 @Composable
@@ -80,6 +83,9 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
     val vars by vm.vars.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val granted by vm.granted.collectAsStateWithLifecycle()
+    val watch by vm.watch.collectAsStateWithLifecycle()
+    var watchTest by remember { mutableStateOf<String?>(null) }
+    var watchTesting by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshPerms(); now = System.currentTimeMillis() }
 
@@ -107,7 +113,7 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
         screen = when (val s = screen) {
             is Screen.Home -> Screen.Home(0)
             is Screen.Wizard -> if (s.page > 0) Screen.Wizard(s.page - 1) else { vm.onboarded(); Screen.Home(0) }
-            is Screen.Updates -> Screen.Home(2)
+            is Screen.Updates, is Screen.Watch -> Screen.Home(2)
             is Screen.Editor -> Screen.Home(0)
         }
     }
@@ -134,9 +140,10 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
                             1 -> ActivityScreen(log, now, vm::clearLog)
                             else -> SettingsScreen(
                                 SettingsUi(settings.engineOn, granted.count { it.value }, granted.size, granted[Perm.BATTERY] == true,
-                                    uplinkSummary(rememberUplinkState()), vars, BuildConfig.VERSION_NAME),
+                                    uplinkSummary(rememberUplinkState()), vars, BuildConfig.VERSION_NAME, watchSummary(watch), watch.watchOutOfDate),
                                 onEngine = vm::setEngine, onPerms = { screen = Screen.Wizard(0) }, onBattery = { screen = Screen.Wizard(WizardPages - 1) },
                                 onUpdates = { screen = Screen.Updates }, onClearVars = vm::clearVars,
+                                onWatch = { screen = Screen.Watch },
                             )
                         }
                     }
@@ -169,6 +176,24 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
                     onDone = { vm.onboarded(); RelayService.start(ctx); screen = Screen.Home(0) },
                     onClose = { vm.onboarded(); screen = Screen.Home(0) })
                 Screen.Updates -> UpdatesScreen { screen = Screen.Home(2) }
+                Screen.Watch -> {
+                    LaunchedEffect(Unit) { vm.refreshWatch() }
+                    WatchScreen(watch, now, onBack = { screen = Screen.Home(2) }, onPair = { sheet = Sheet.PairWatch },
+                        onTest = {
+                            watchTesting = true; watchTest = "… sending"
+                            vm.sendWatchTest { d ->
+                                watchTesting = false
+                                watchTest = when (d) {
+                                    is Delivery.Delivered -> "✓ Delivered via ${linkName(d.via)}"
+                                    is Delivery.Queued -> "Queued: ${d.reason}"
+                                    is Delivery.Failed -> d.reason.replaceFirstChar { it.uppercase() }
+                                }
+                                vm.refreshWatch()
+                            }
+                        },
+                        onUnpair = vm::unpairWatch, onRetry = vm::retryWatchQueue, onClearQueue = vm::clearWatchQueue,
+                        testResult = watchTest, testing = watchTesting)
+                }
             }
         }
 
@@ -190,6 +215,11 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
                         }
                         sheet = if (uid != null) Sheet.Edit(sh.ruleId, uid) else null
                     }, Modifier.fillMaxHeight(0.92f))
+                    Sheet.PairWatch -> PairSheet(
+                        find = { done -> vm.findPairingWatches(done) },
+                        pair = { peer, pin, done -> vm.pairWatch(peer, pin) { r -> done(r.map { it.peerName }); if (r.isSuccess) vm.refreshWatch() } },
+                        onClose = { sheet = null },
+                    )
                     is Sheet.Edit -> {
                         val rule = rules.firstOrNull { it.id == sh.ruleId }
                         val block = rule?.allBlocks()?.firstOrNull { it.uid == sh.uid }

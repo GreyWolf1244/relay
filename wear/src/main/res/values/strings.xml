@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Relay</string>
+    <string name="tile_label">Relay link</string>
+    <string name="tile_desc">Whether the watch can hear from Relay on your phone, and how.</string>
+</resources>

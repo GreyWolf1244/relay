@@ -32,6 +32,8 @@ data class PickLists(
     val apps: List<Pair<String, String>> = emptyList(),
     val currentSsid: String? = null,
     val vars: List<String> = emptyList(),
+    /** Rules a "Run rule" watch button can run: id to name. */
+    val rules: List<Pair<String, String>> = emptyList(),
 )
 
 /** Settings for one block (bottom-sheet content). Changes are kept locally until Save. */
@@ -66,7 +68,7 @@ fun BlockEditor(block: Block, lists: PickLists, onSave: (Block) -> Unit, onRemov
             Text((p.label + if (p.optional) "  ·  optional" else "").uppercase(), style = T.label, color = C.Muted,
                 modifier = Modifier.padding(bottom = 8.dp))
             ParamField(p, b, lists, { b = it }, onGrantBt, pinA, pinB, { pinA = it }, { pinB = it })
-            if (p.hint.isNotBlank() && p.kind !is PKind.BtDevice && p.kind !is PKind.Ssid && p.kind !is PKind.App)
+            if (p.hint.isNotBlank() && p.kind !is PKind.BtDevice && p.kind !is PKind.Ssid && p.kind !is PKind.App && p.kind !is PKind.RuleRef)
                 Text(p.hint, style = T.small, color = C.Muted, modifier = Modifier.padding(top = 6.dp))
         }
         if (pinError) Text("PINs need 4–12 digits and must match.", style = T.small, color = C.Bad, modifier = Modifier.padding(top = 8.dp))
@@ -125,6 +127,33 @@ private fun ParamField(
             Field(v, { s -> set(b.with(p.key, s.filter { it.isLetterOrDigit() || it == '_' }.take(32))) }, Modifier.fillMaxWidth(), placeholder = "name", leading = "variable")
             if (lists.vars.isNotEmpty()) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 lists.vars.filter { it != v }.take(8).forEach { n -> Chip(n, Tone.Neutral, onClick = { set(b.with(p.key, n)) }) }
+            }
+        }
+        PKind.RuleRef -> OptionList(
+            listOf("" to p.hint.ifBlank { "None" }) + lists.rules, v, { id, name -> set(b.with(p.key to id, "${p.key}Name" to if (id.isBlank()) "" else name)) },
+            empty = "No other rules yet.", emptyAction = null, selectedFallback = b.p("${p.key}Name"),
+        )
+        PKind.IconPick -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val cur = v.ifBlank { p.default }
+            com.greywolf.relay.link.NoteIcons.all.forEach { name ->
+                val on = name == cur
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) C.AccentSoft else C.Raised)
+                        .border(1.dp, if (on) C.Accent.copy(alpha = 0.7f) else C.Line, RoundedCornerShape(14.dp))
+                        .clickable { set(b.with(p.key, name)) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Ico.get(name), name, tint = if (on) C.Accent else C.Sub, modifier = Modifier.size(20.dp)) }
+            }
+        }
+        PKind.ColorPick -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val cur = v.ifBlank { p.default }
+            com.greywolf.relay.link.NoteColors.all.forEach { (name, argb) ->
+                val on = name == cur
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).border(2.dp, if (on) C.Text else androidx.compose.ui.graphics.Color.Transparent, CircleShape)
+                        .padding(4.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(argb)).clickable { set(b.with(p.key, name)) },
+                    contentAlignment = Alignment.Center,
+                ) { if (on) Icon(Ico.get("check"), name, tint = C.AccentInk, modifier = Modifier.size(16.dp)) }
             }
         }
         PKind.Pin -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

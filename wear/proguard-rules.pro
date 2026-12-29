@@ -1,0 +1,3 @@
+-keep class com.greywolf.relay.wear.** { *; }
+-keep class com.greywolf.uplink.** { *; }
+-dontwarn org.jetbrains.annotations.**

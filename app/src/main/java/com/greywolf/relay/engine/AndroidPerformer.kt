@@ -32,6 +32,11 @@ import com.greywolf.relay.core.Snapshot
 import com.greywolf.relay.data.LockState
 import com.greywolf.relay.data.Store
 import com.greywolf.relay.lock.LockOverlay
+import com.greywolf.relay.link.NoteButton
+import com.greywolf.relay.link.NoteColors
+import com.greywolf.relay.link.NoteIcons
+import com.greywolf.relay.link.Vibe
+import com.greywolf.relay.link.WatchNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -41,7 +46,7 @@ import java.net.URL
 import kotlin.coroutines.resume
 
 /** Does each action for real on the phone. Every failure becomes a readable message in the run log. */
-class AndroidPerformer(private val ctx: Context) : Performer {
+class AndroidPerformer(private val ctx: Context, private val ruleId: String = "", private val ruleName: String = "") : Performer {
     private val main = Handler(Looper.getMainLooper())
 
     override suspend fun perform(block: Block, snapshot: Snapshot): PerformResult {
@@ -63,6 +68,7 @@ class AndroidPerformer(private val ctx: Context) : Performer {
             "wifi_toggle" -> openPanel(if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS), "opened the Wi-Fi panel")
             "bt_toggle" -> openPanel(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "opened Bluetooth settings")
             "http" -> http(block.p("method").ifBlank { "GET" }, t("url"), t("body"))
+            "watch_notify" -> watch(block, t("title").ifBlank { "Relay" }, t("text"))
             else -> PerformResult.fail("unknown action ${block.type}")
         }
     }
@@ -175,6 +181,20 @@ class AndroidPerformer(private val ctx: Context) : Performer {
         } else {
             Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
             Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, (pct.coerceIn(1, 100) * 255 / 100).coerceAtLeast(1)); PerformResult.ok()
+        }
+    }
+
+    private suspend fun watch(b: Block, title: String, text: String): PerformResult {
+        val buttons = buildList {
+            if (b.p("dismiss") != "no") add(NoteButton(NoteButton.DISMISS, "Dismiss"))
+            if (b.p("run").isNotBlank()) add(NoteButton(NoteButton.RUN, b.p("runLabel").ifBlank { b.p("runName").ifBlank { "Run" } }.take(24), b.p("run")))
+        }
+        val note = WatchNote("w${System.currentTimeMillis()}-${b.uid.take(4)}", title, text, Vibe.of(b.p("vibe")), NoteIcons.of(b.p("icon")),
+            NoteColors.of(b.p("color")), buttons, System.currentTimeMillis(), ruleName)
+        return when (val d = WatchLink.deliver(ctx, note, ruleId)) {
+            is Delivery.Delivered -> PerformResult.ok("delivered via ${d.via.label}")
+            is Delivery.Queued -> PerformResult.ok("queued: ${d.reason}; retrying for up to 6 h")
+            is Delivery.Failed -> PerformResult.fail(d.reason)
         }
     }
 
