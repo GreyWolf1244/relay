@@ -349,7 +349,7 @@ fun ApprovePrompt(ui: ApproveUi, now: Long, onApprove: () -> Unit = {}, onDeny: 
                     IconDisc("lock", W.Accent, W.AccentSoft, 30.dp)
                     Spacer(Modifier.height(6.dp))
                     Text("Unlock phone?", style = TextStyle(fontFamily = InterW, fontSize = 19.sp, fontWeight = FontWeight(650), color = W.Text), maxLines = 1)
-                    Text(listOf(ui.rule.ifBlank { "Relay lock" }, ui.phone).filter { it.isNotBlank() }.joinToString(" · "),
+                    Text(if (ui.needsPin) "Then your PIN on the phone" else listOf(ui.rule.ifBlank { "Relay lock" }, ui.phone).filter { it.isNotBlank() }.joinToString(" · "),
                         style = MaterialTheme.typography.caption3, color = W.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp, start = 8.dp, end = 8.dp))
                     Spacer(Modifier.height(10.dp))
@@ -365,7 +365,7 @@ fun ApprovePrompt(ui: ApproveUi, now: Long, onApprove: () -> Unit = {}, onDeny: 
                                 Icon(Ico.get("close"), "Deny", Modifier.size(16.dp))
                             }
                             Spacer(Modifier.width(6.dp))
-                            Text(if (ui.needsPin) "Deny · PIN still needed" else "Deny", style = MaterialTheme.typography.caption3, color = W.Muted)
+                            Text("Deny", style = MaterialTheme.typography.caption3, color = W.Muted)
                         }
                     }
                 }

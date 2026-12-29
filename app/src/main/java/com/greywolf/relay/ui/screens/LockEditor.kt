@@ -113,12 +113,14 @@ fun LockEditor(
 
         // ---------- sections ----------
         Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().clip(CircleShape).background(C.Raised).padding(4.dp)) {
             LockTab.entries.forEach { t ->
                 val on = t == tab
-                Text(t.label, style = T.bodyStrong, color = if (on) C.AccentInk else C.Sub,
-                    modifier = Modifier.clip(CircleShape).background(if (on) C.Accent else C.Raised).clickable(role = Role.Tab) { tab = t }
-                        .padding(horizontal = 15.dp, vertical = 9.dp))
+                Box(Modifier.weight(1f).clip(CircleShape).background(if (on) C.Accent else Color.Transparent).clickable(role = Role.Tab) { tab = t }
+                    .padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    Text(t.label, style = T.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(650)), color = if (on) C.AccentInk else C.Sub, maxLines = 1,
+                        softWrap = false)
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -266,8 +268,8 @@ private fun summary(s: LockStyle): String = buildList {
     add(when (s.bg) { "photo" -> "Photo"; "gradient" -> LockPalette.gradientNames[s.bgGradient] ?: "Gradient"; else -> LockPalette.solidNames[s.bgColor] ?: "Color" } + " background")
     add(if (s.pinLen > 0) "${s.pinLen}-digit PIN" else "PIN")
     if (s.shuffle) add("shuffled keys")
-    add(s.method.label.replaceFirstChar { it.lowercase() }.let { "unlock: $it" })
-}.joinToString(" · ").replaceFirstChar { it.uppercase() }
+    add(when (s.method) { UnlockMethod.PIN -> "PIN unlock"; UnlockMethod.WATCH -> "approve on watch"; UnlockMethod.BOTH -> "watch + PIN" })
+}.joinToString(" · ")
 
 /** The real lock screen, laid out at phone size and scaled down. Not touchable. */
 @Composable

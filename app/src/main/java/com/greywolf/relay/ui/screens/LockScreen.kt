@@ -116,7 +116,7 @@ fun LockScreen(
 
     Box(modifier.fillMaxSize()) {
         LockBackground(style, photo)
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.weight(if (keypad) 0.5f else 0.8f))
             // ---- clock / date / text ----
             if (style.clock == "off") {
@@ -217,8 +217,8 @@ fun LockScreen(
             Spacer(Modifier.height(16.dp))
             // ---- bottom row: Emergency call is always here ----
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Emergency call", style = T.bodyStrong, color = C.Bad,
-                    modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onEmergency).padding(horizontal = 14.dp, vertical = 12.dp))
+                Text("Emergency call", style = T.bodyStrong, color = C.Bad, maxLines = 1,
+                    modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onEmergency).padding(horizontal = 12.dp, vertical = 12.dp))
                 Spacer(Modifier.weight(1f))
                 val canAsk = keypad && canAskAgain(style, watch)
                 if (keypad && !style.autoSubmit) {
@@ -226,8 +226,8 @@ fun LockScreen(
                         modifier = Modifier.clip(CircleShape).clickable(enabled = digits.length >= 4, role = Role.Button) { submit() }
                             .padding(horizontal = 14.dp, vertical = 12.dp))
                 } else if (canAsk) {
-                    Text("Ask watch again", style = T.bodyStrong, color = accent,
-                        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onAskAgain).padding(horizontal = 14.dp, vertical = 12.dp))
+                    Text("Ask watch again", style = T.bodyStrong, color = accent, maxLines = 1,
+                        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onAskAgain).padding(horizontal = 12.dp, vertical = 12.dp))
                 }
             }
             if (keypad && !style.autoSubmit && canAskAgain(style, watch)) {
