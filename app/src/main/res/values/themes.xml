@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.Relay" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/relay_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.Relay.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/relay_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Relay</item>
+    </style>
+    <color name="relay_bg">#0A0B0F</color>
+    <color name="relay_icon_bg">#0E1118</color>
+</resources>

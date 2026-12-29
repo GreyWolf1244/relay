@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Relay</string>
+    <string name="a11y_label">Relay app triggers</string>
+    <string name="a11y_desc">Lets Relay notice when you open or close an app (for “App opened or closed” rules) and show its PIN lock above everything. Relay only reads which app is in front, never what is on the screen, and nothing leaves your phone.</string>
+    <string name="tile_label">Relay</string>
+</resources>

@@ -1,0 +1,5 @@
+-keep class com.greywolf.relay.engine.** { *; }
+-keep class com.greywolf.relay.lock.** { *; }
+-keep class com.greywolf.uplink.** { *; }
+-keepclassmembers enum com.greywolf.relay.** { *; }
+-dontwarn org.jetbrains.annotations.**
