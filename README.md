@@ -41,6 +41,10 @@ The Hark sandbox (aarch64, low RAM) compiles Kotlin and runs the JVM unit tests,
 `keystore/relay-release.jks` (alias `relay`), **not in git**. Every update must be signed with it or Uplink and Android refuse it.
 Signer SHA-256: `f1185ae61a2fa433f4795f1f4ced60d9f9b73ae1c41e03880bc2fc11e1fbd761` (baked into `UPLINK_SIGNER_SHA256` in `app/build.gradle.kts`).
 
+## Releases
+- **1.0.0** (versionCode 1, Dec 29, 2026, commit 4d26d52): `release/Relay-1.0.0.apk` (1.87 MB, sha256 210e8bec…4c9f), published through Uplink.
+  Drive (anyone with the link): https://drive.google.com/file/d/1vlbdFlPSB6OEqTocNBMiivPbS7BGdTH0/view . Not yet tried on the phone.
+
 ## Uplink (in-app updates)
 Same module and wording as Ebb: Settings › Updates (Uplink), **Check uplink**, "Incoming transmission" card on Rules.
 - Drive folder "Uplink - Relay": `1jDMRE3NhIcQozLEwxw-jvD1DPou3wd50`
