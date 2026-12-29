@@ -76,6 +76,18 @@ class WearScreenshotTest {
     @Test fun waitingForWifi() = shot("w06_waiting_wifi") { PairScreen(PairUi.WaitingForWifi, now) }
 
     @Test fun updates() = shot("w07_updates") {
-        UpdatesScreen("1.0.0", "Relay 1.0.1 is ready to download", "Download · 1.4 MB", {}, canInstall = false)
+        UpdatesScreen("1.1.0", "Relay 1.1.1 is ready to download", "Download · 1.4 MB", {}, InstallPerm.HIDDEN)
+    }
+
+    @Test fun approve() = shot("w08_approve_prompt") {
+        ApprovePrompt(ApproveUi("Bedtime lock", "OnePlus 6T", now + 48_000), now)
+    }
+
+    @Test fun approveSwiping() = shot("w09_approve_swiping") {
+        ApprovePrompt(ApproveUi("Bedtime lock", "OnePlus 6T", now + 31_000, needsPin = true), now, startFraction = 0.6f)
+    }
+
+    @Test fun approved() = shot("w10_approved") {
+        ApprovePrompt(ApproveUi("Bedtime lock", "OnePlus 6T", now + 30_000, stage = ApproveUi.Stage.APPROVED), now)
     }
 }

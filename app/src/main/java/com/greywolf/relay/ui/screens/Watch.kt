@@ -132,10 +132,19 @@ fun WatchScreen(
                         }
                         if (w.watchOutOfDate) Chip("Update", Tone.Accent)
                     }
-                    if (w.watchOutOfDate) Text(
-                        "On the watch: open Relay › Updates › Download, then Install. If the watch says it can't install apps, give it the one-time install permission from Bugjaeger (setup steps) or install the new APK the same way as the first time.",
-                        style = T.small, color = C.Sub, modifier = Modifier.padding(start = 50.dp, top = 10.dp),
-                    )
+                    if (w.watchOutOfDate) {
+                        Text(
+                            "On the watch: Relay › Updates › Download, then Install. If the watch can't install apps itself, update with Universal Installer: get the new APK below, open it in Universal Installer › Quick Drop, and type the PIN it shows into Universal Installer on the watch.",
+                            style = T.small, color = C.Sub, modifier = Modifier.padding(start = 50.dp, top = 10.dp),
+                        )
+                        if (w.latestWatchApkId.isNotBlank()) {
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            Btn("Get Relay Watch ${w.latestWatchName} APK", {
+                                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://drive.google.com/file/d/${w.latestWatchApkId}/view")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }, Modifier.padding(start = 50.dp, top = 10.dp), kind = BtnKind.Tonal, icon = "down", height = 38.dp)
+                        }
+                    }
                 }
             }
             item {

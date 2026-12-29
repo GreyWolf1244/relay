@@ -91,9 +91,16 @@ private fun WearRoot(act: ComponentActivity, openNote: String?) {
         composable("updates") {
             val a = UplinkMachine.primary(up)
             UpdatesScreen(BuildConfig.VERSION_NAME, UplinkMachine.status(up, "Relay", now),
-                if (a == UplinkMachine.Action.NONE) null else UplinkMachine.label(up, a), { Uplink.primary(act) }, Uplink.canInstallPackages())
+                if (a == UplinkMachine.Action.NONE) null else UplinkMachine.label(up, a), { Uplink.primary(act) }, installPerm(act))
         }
     }
+}
+
+/** Can Relay install its own updates here, and if not, does this watch even have the screen to allow it? */
+private fun installPerm(act: ComponentActivity): InstallPerm {
+    if (Uplink.canInstallPackages()) return InstallPerm.GRANTED
+    val i = android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${act.packageName}"))
+    return if (i.resolveActivity(act.packageManager) != null) InstallPerm.CAN_ASK else InstallPerm.HIDDEN
 }
 
 private fun updateLine(s: UplinkState, now: Long): String = when (s) {

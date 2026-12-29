@@ -23,6 +23,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalTime
+import java.time.LocalDateTime
+import androidx.compose.ui.graphics.asImageBitmap
 
 /** Key screens with demo data, rendered to PNGs under app/build/screenshots (CI publishes them to ci-out). */
 @RunWith(RobolectricTestRunner::class)
@@ -111,8 +113,66 @@ class ScreenshotTest {
         }
     }
 
+    private val night = LocalDateTime.of(2026, 12, 29, 22, 31)
+    private fun lockBlock(vararg kv: Pair<String, String>) = Block("lock", mapOf("pin" to PinHash.hash("1234"), "pinLen" to "4", "message" to "Bedtime. Phone's resting.") + kv.toMap(), uid = "lock1")
+
+    /** A stand-in photo (no image files in the repo): a dusky sky with a few soft lights, then blurred like the app does. */
+    private fun demoPhoto(blur: Int): androidx.compose.ui.graphics.ImageBitmap {
+        val bmp = android.graphics.Bitmap.createBitmap(540, 1170, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, 1170f, intArrayOf(0xFF1B2A4A.toInt(), 0xFF6A3B5A.toInt(), 0xFFE08A4A.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 540f, 1170f, p)
+        p.shader = null
+        p.color = 0xFF0B0E16.toInt(); c.drawRect(0f, 900f, 540f, 1170f, p)
+        listOf(Triple(90f, 880f, 0xFFFFD27A), Triple(250f, 860f, 0xFFFFE6B0), Triple(420f, 890f, 0xFFFFB86A), Triple(330f, 300f, 0xFFFFF1D6)).forEach { (x, y, col) ->
+            p.color = col.toInt(); c.drawCircle(x, y, if (y < 500) 46f else 22f, p)
+        }
+        return com.greywolf.relay.lock.LockPhoto.blurred(bmp, blur).asImageBitmap()
+    }
+
     @Test fun lock() = shot("06_lock_screen") {
-        LockScreen("Bedtime. Phone's resting.", 0, { "Wrong PIN" }, {}, clock = { LocalTime.of(22, 31) }, initialDigits = "12", live = false)
+        LockScreen(LockStyle.from(lockBlock().params), 0, { PinResult.Wrong("Wrong PIN") }, {}, clock = { night }, initialDigits = "12", live = false, keySeed = 1)
+    }
+
+    @Test fun lockEditorLook() = shot("19_lock_editor_look") {
+        LockEditor(lockBlock("bg" to "gradient", "bgGradient" to "aurora", "title" to "Bedtime"), {}, {}, startTab = 0)
+    }
+
+    @Test fun lockEditorKeypad() = shot("20_lock_editor_keypad") {
+        LockEditor(lockBlock("bg" to "gradient", "bgGradient" to "aurora", "shuffle" to "yes"), {}, {}, startTab = 2)
+    }
+
+    @Test fun lockEditorUnlock() = shot("21_lock_editor_unlock") {
+        LockEditor(lockBlock("bg" to "gradient", "bgGradient" to "ocean", "unlock" to "watch"), {}, {}, startTab = 4, previewWatch = true)
+    }
+
+    @Test fun lockGradientMinimal() = shot("22_lock_gradient_minimal") {
+        LockScreen(LockStyle.from(lockBlock("bg" to "gradient", "bgGradient" to "dusk", "accent" to "violet", "clock" to "minimal", "keys" to "minimal",
+            "pinLen" to "6", "title" to "Homework first", "message" to "Back at 9:00. Battery {battery}%".replace("{battery}", "64"),
+            "owner" to "Daniel's phone · if found, call 218-693-1828").params), 0, { PinResult.Unlocked }, {}, clock = { night }, initialDigits = "123", live = false, keySeed = 1)
+    }
+
+    @Test fun lockPhoto() = shot("23_lock_photo_shuffled") {
+        val s = LockStyle.from(lockBlock("bg" to "photo", "bgPhoto" to "demo", "bgBlur" to "40", "bgDim" to "35", "accent" to "amber", "shuffle" to "yes", "hide" to "no",
+            "title" to "Phone's resting").params)
+        LockScreen(s, night.plusHours(1).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), { PinResult.Unlocked }, {}, photo = demoPhoto(40),
+            clock = { night }, initialDigits = "47", live = false, keySeed = 20261229)
+    }
+
+    @Test fun lockCheckWatch() = shot("24_lock_check_watch") {
+        LockScreen(LockStyle.from(lockBlock("bg" to "gradient", "bgGradient" to "ocean", "unlock" to "watch").params), 0, { PinResult.Unlocked }, {},
+            watch = WatchAsk.Waiting(Long.MAX_VALUE), clock = { night }, live = false, keySeed = 1)
+    }
+
+    @Test fun lockPinFallback() = shot("25_lock_pin_fallback") {
+        LockScreen(LockStyle.from(lockBlock("bg" to "gradient", "bgGradient" to "ocean", "unlock" to "watch").params), 0, { PinResult.Unlocked }, {},
+            watch = WatchAsk.Fallback(WatchAsk.Why.NOT_CONNECTED), clock = { night }, initialDigits = "1", live = false, keySeed = 1)
+    }
+
+    @Test fun lockWatchAndPin() = shot("26_lock_watch_and_pin") {
+        LockScreen(LockStyle.from(lockBlock("unlock" to "both", "accent" to "mint").params), 0, { PinResult.Unlocked }, {},
+            watch = WatchAsk.Approved, clock = { night }, initialDigits = "", live = false, keySeed = 1)
     }
 
     @Test fun wizard() = shot("07_permissions_wizard") {
@@ -228,5 +288,7 @@ class ScreenshotTest {
     @Test fun rules_fs13() { fontScale = 1.3f; rules() }
     @Test fun editor_fs13() { fontScale = 1.3f; editor() }
     @Test fun lock_fs13() { fontScale = 1.3f; lock() }
+    @Test fun lockEditor_fs13() { fontScale = 1.3f; lockEditorLook() }
+    @Test fun lockFallback_fs13() { fontScale = 1.3f; lockPinFallback() }
     @Test fun wizard_fs13() { fontScale = 1.3f; wizard() }
 }

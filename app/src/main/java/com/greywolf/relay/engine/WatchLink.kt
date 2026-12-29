@@ -45,6 +45,8 @@ data class WatchState(
     val watchVersionCode: Long = 0,
     val latestWatchName: String = "",
     val latestWatchCode: Long = 0,
+    /** Drive file id of the newest watch APK (for "update with Universal Installer"). */
+    val latestWatchApkId: String = "",
     val lastResult: String = "",
     val checking: Boolean = false,
     val checkedAt: Long = 0,
@@ -92,6 +94,7 @@ object WatchLink {
             wifiPairedWith = pairs(app).get()?.peerName ?: "", wifiLastSeen = pairs(app).lastSeen,
             watchVersionName = p.getString("watch_vn", "") ?: "", watchVersionCode = p.getLong("watch_vc", 0),
             latestWatchName = p.getString("latest_vn", "") ?: "", latestWatchCode = p.getLong("latest_vc", 0),
+            latestWatchApkId = p.getString("latest_apk", "") ?: "",
             queued = readQueue(app).size,
         )
         startServer(app)
@@ -244,10 +247,10 @@ object WatchLink {
             val c = URL("https://drive.google.com/uc?export=download&id=${BuildConfig.WATCH_UPLINK_MANIFEST_ID}").openConnection() as HttpURLConnection
             c.connectTimeout = 10_000; c.readTimeout = 10_000; c.instanceFollowRedirects = true
             val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-            val vc = o.optLong("versionCode"); val vn = o.optString("versionName")
+            val vc = o.optLong("versionCode"); val vn = o.optString("versionName"); val apk = o.optString("apkFileId")
             if (vc > 0) {
-                prefs(app).edit().putLong("latest_vc", vc).putString("latest_vn", vn).apply()
-                _state.value = _state.value.copy(latestWatchCode = vc, latestWatchName = vn)
+                prefs(app).edit().putLong("latest_vc", vc).putString("latest_vn", vn).putString("latest_apk", apk).apply()
+                _state.value = _state.value.copy(latestWatchCode = vc, latestWatchName = vn, latestWatchApkId = apk)
             }
         } catch (e: Exception) { Log.d(TAG, "watch manifest: ${e.message}") }
     }
@@ -302,6 +305,7 @@ object WatchLink {
         markWifi(app, true)
         return when (m.type) {
             "run_rule" -> { runRule(app, LinkJson.run(m.body)); s.seal("ack", JSONObject()) }
+            "approve_reply" -> { WatchApproval.onReply(ApprovalJson.reply(m.body)); s.seal("ack", JSONObject()) }
             "hello" -> { onWatchHello(app, LinkJson.hello(m.body)); flushNow(app); s.seal("hello", LinkJson.hello(phoneHello(app))) }
             else -> throw LinkError(LinkError.BAD_FRAME, "unknown message ${m.type}")
         }
@@ -324,6 +328,7 @@ class PhoneWearListener : WearableListenerService() {
     override fun onMessageReceived(e: MessageEvent) {
         when (e.path) {
             Paths.RUN_RULE -> runCatching { WatchLink.runRule(this, LinkJson.run(LinkJson.obj(e.data))) }
+            Paths.APPROVE_REPLY -> runCatching { WatchApproval.onReply(ApprovalJson.reply(LinkJson.obj(e.data))) }
             Paths.HELLO -> runCatching {
                 WatchLink.onWatchHello(this, LinkJson.hello(LinkJson.obj(e.data)))
                 WatchLink.flushNow(this)

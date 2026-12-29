@@ -11,6 +11,12 @@ object Paths {
     const val RUN_RULE = "/relay/run_rule"
     /** either way: who I am and which version ([Hello]); the phone answers with its own. */
     const val HELLO = "/relay/hello"
+    /** phone → watch: an [ApprovalRequest] ("Unlock phone?"). */
+    const val APPROVE_REQ = "/relay/approve_req"
+    /** phone → watch: take that prompt down. */
+    const val APPROVE_CANCEL = "/relay/approve_cancel"
+    /** watch → phone: an [ApprovalReply] (shown / approve / deny). */
+    const val APPROVE_REPLY = "/relay/approve_reply"
 
     const val CAP_WATCH = "relay_watch"
     const val CAP_PHONE = "relay_phone"

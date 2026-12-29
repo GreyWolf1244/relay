@@ -216,14 +216,20 @@ object Catalog {
             setOf(Perm.DND_ACCESS), icon = "moon") {
             if (it.p("mode") == "off") "Do Not Disturb off" else "Do Not Disturb (${mapOf("priority" to "priority", "alarms" to "alarms only", "none" to "silence")[it.p("mode")] ?: "alarms only"})"
         },
-        BlockDef("lock", Kind.ACTION, Cat.SCREEN, "Lock screen with PIN", "Cover the phone with Relay's lock screen until your PIN is entered. Emergency calls always work.",
+        BlockDef("lock", Kind.ACTION, Cat.SCREEN, "Lock screen with PIN", "Cover the phone with your own lock screen until your PIN is entered, or approve it on your watch. Emergency calls always work.",
             listOf(
                 Param("pin", "PIN", PKind.Pin),
+                Param("pinLen", "PIN length", PKind.Number(4, 8), "4", optional = true),
                 Param("message", "Message", PKind.Text, "Phone's resting.", optional = true),
                 Param("auto", "Unlock by itself after", PKind.Number(0, 720, "min"), "0", hint = "0 = only with the PIN"),
+                Param("unlock", "Unlock with", choice("pin" to "PIN only", "watch" to "Approve on watch", "both" to "Watch and PIN"), "pin", optional = true),
             ), setOf(Perm.OVERLAY), icon = "lock",
             limitation = "Covers every app and comes back after a restart, but not the notification shade. Starting the phone in Safe mode turns it off: your way out if you forget the PIN.") {
-            "lock with PIN"
+            when (UnlockMethod.of(it.p("unlock"))) {
+                UnlockMethod.PIN -> "lock with PIN"
+                UnlockMethod.WATCH -> "lock (approve on watch, or PIN)"
+                UnlockMethod.BOTH -> "lock (watch and PIN)"
+            }
         },
         BlockDef("launch", Kind.ACTION, Cat.APPS, "Open app", "Launch an app.",
             listOf(Param("pkg", "App", PKind.App)), setOf(Perm.OVERLAY), icon = "apps",

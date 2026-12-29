@@ -1,6 +1,11 @@
 package com.greywolf.relay.wear.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -281,8 +286,11 @@ fun PairScreen(ui: PairUi, now: Long, onDone: () -> Unit = {}) {
 
 // ================================ Updates ================================
 
+/** Whether Relay may install its own updates on this watch. */
+enum class InstallPerm { GRANTED, CAN_ASK, HIDDEN }
+
 @Composable
-fun UpdatesScreen(version: String, status: String, button: String?, onPrimary: () -> Unit, canInstall: Boolean,
+fun UpdatesScreen(version: String, status: String, button: String?, onPrimary: () -> Unit, perm: InstallPerm,
                   state: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0)) {
     Screen(state) {
         item { IconDisc("antenna", W.Accent, W.AccentSoft, 32.dp) }
@@ -292,9 +300,16 @@ fun UpdatesScreen(version: String, status: String, button: String?, onPrimary: (
             Chip(onClick = onPrimary, modifier = Modifier.fillMaxWidth(), label = { Text(button, maxLines = 1) },
                 colors = ChipDefaults.primaryChipColors(backgroundColor = W.Accent, contentColor = W.AccentInk))
         }
-        if (!canInstall) item {
-            Text("Galaxy Watch has no “Install unknown apps” switch. Allow it once from Bugjaeger (setup steps), then updates install here.",
-                style = MaterialTheme.typography.caption3, color = W.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+        when (perm) {
+            InstallPerm.GRANTED -> {}
+            InstallPerm.CAN_ASK -> item {
+                Text("First install asks once: turn on “Allow from this source”, then come back.",
+                    style = MaterialTheme.typography.caption3, color = W.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            }
+            InstallPerm.HIDDEN -> item {
+                Text("This watch hides “Install unknown apps”, so update with Universal Installer: on your phone send the new APK with Quick Drop, then type its PIN in Universal Installer here.",
+                    style = MaterialTheme.typography.caption3, color = W.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            }
         }
         item {
             Text("Updates come over the watch's Wi-Fi or its phone connection.", style = MaterialTheme.typography.caption3, color = W.Muted,
@@ -307,3 +322,103 @@ fun UpdatesScreen(version: String, status: String, button: String?, onPrimary: (
 fun RoundBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) =
     Box(modifier.clip(CircleShape).background(W.Bg), content = content)
 
+
+// ================================ Approve on watch ================================
+
+/** The "Unlock phone?" prompt's state. */
+data class ApproveUi(
+    val rule: String,
+    val phone: String,
+    val deadline: Long,
+    /** "Watch and PIN": the phone still wants its PIN after this. */
+    val needsPin: Boolean = false,
+    val stage: Stage = Stage.ASK,
+) {
+    enum class Stage { ASK, SENDING, APPROVED, DENIED, NO_PHONE, EXPIRED, CLOSED }
+}
+
+@Composable
+fun ApprovePrompt(ui: ApproveUi, now: Long, onApprove: () -> Unit = {}, onDeny: () -> Unit = {}, startFraction: Float = 0f) {
+    Box(Modifier.fillMaxSize().background(W.Bg), contentAlignment = Alignment.Center) {
+        when (ui.stage) {
+            ApproveUi.Stage.ASK, ApproveUi.Stage.SENDING -> {
+                val left = ((ui.deadline - now) / 1000f).coerceAtLeast(0f)
+                CircularProgressIndicator(progress = (left / 60f).coerceIn(0f, 1f), modifier = Modifier.fillMaxSize().padding(3.dp),
+                    startAngle = 290f, endAngle = 250f, indicatorColor = W.Accent, trackColor = W.Raised, strokeWidth = 4.dp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 20.dp)) {
+                    IconDisc("lock", W.Accent, W.AccentSoft, 30.dp)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Unlock phone?", style = TextStyle(fontFamily = InterW, fontSize = 19.sp, fontWeight = FontWeight(650), color = W.Text), maxLines = 1)
+                    Text(listOf(ui.rule.ifBlank { "Relay lock" }, ui.phone).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.caption3, color = W.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp, start = 8.dp, end = 8.dp))
+                    Spacer(Modifier.height(10.dp))
+                    if (ui.stage == ApproveUi.Stage.SENDING) {
+                        CircularProgressIndicator(indicatorColor = W.Accent, trackColor = W.Raised, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
+                        Text("Sending…", style = MaterialTheme.typography.caption2, color = W.Sub, modifier = Modifier.padding(top = 6.dp))
+                    } else {
+                        SwipeToApprove(onApprove, startFraction)
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Button(onClick = onDeny, modifier = Modifier.size(34.dp),
+                                colors = ButtonDefaults.buttonColors(backgroundColor = W.Bad.copy(alpha = 0.16f), contentColor = W.Bad)) {
+                                Icon(Ico.get("close"), "Deny", Modifier.size(16.dp))
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (ui.needsPin) "Deny · PIN still needed" else "Deny", style = MaterialTheme.typography.caption3, color = W.Muted)
+                        }
+                    }
+                }
+            }
+            else -> {
+                val (icon, tint, bg, title, sub) = when (ui.stage) {
+                    ApproveUi.Stage.APPROVED -> Five("check", W.AccentInk, W.Good, "Approved", if (ui.needsPin) "Now enter your PIN on the phone." else "Your phone is unlocking.")
+                    ApproveUi.Stage.DENIED -> Five("close", W.Bad, W.Bad.copy(alpha = 0.16f), "Denied", "The phone stays locked.")
+                    ApproveUi.Stage.NO_PHONE -> Five("warn", W.Warn, W.Warn.copy(alpha = 0.15f), "Phone not reachable", "Use the PIN on the phone.")
+                    ApproveUi.Stage.EXPIRED -> Five("clock", W.Sub, W.Raised, "Request expired", "Ask again from the phone.")
+                    else -> Five("check", W.Sub, W.Raised, "Closed", "Unlocked another way.")
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                    IconDisc(icon, tint, bg, 40.dp)
+                    Spacer(Modifier.height(10.dp))
+                    Text(title, style = MaterialTheme.typography.title3, color = W.Text, textAlign = TextAlign.Center)
+                    Text(sub, style = MaterialTheme.typography.caption2, color = W.Sub, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
+    }
+}
+
+private data class Five(val a: String, val b: Color, val c: Color, val d: String, val e: String)
+
+/** Approve needs a deliberate swipe to the right end, so a brushed screen can't unlock the phone. */
+@Composable
+fun SwipeToApprove(onApprove: () -> Unit, startFraction: Float = 0f) {
+    val trackW = 156.dp; val thumb = 40.dp; val pad = 3.dp
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val maxPx = with(density) { (trackW - thumb - pad * 2).toPx() }
+    val x = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(startFraction * maxPx) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var done by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val frac = (x.value / maxPx).coerceIn(0f, 1f)
+    Box(
+        Modifier.size(trackW, thumb + pad * 2).clip(CircleShape).background(W.Surface)
+            .border(1.dp, W.Accent.copy(alpha = 0.25f + 0.5f * frac), CircleShape)
+            .draggable(
+                orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
+                state = androidx.compose.foundation.gestures.rememberDraggableState { d -> if (!done) scope.launch { x.snapTo((x.value + d).coerceIn(0f, maxPx)) } },
+                onDragStopped = {
+                    if (x.value >= maxPx * 0.88f) { done = true; x.animateTo(maxPx); onApprove() }
+                    else x.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.7f))
+                },
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text("Swipe to approve", style = MaterialTheme.typography.caption2, color = W.Sub.copy(alpha = 1f - frac), maxLines = 1,
+            modifier = Modifier.fillMaxWidth().padding(start = thumb + 6.dp), textAlign = TextAlign.Center)
+        Box(Modifier.padding(start = pad).offset { androidx.compose.ui.unit.IntOffset(x.value.toInt(), 0) }.size(thumb).clip(CircleShape).background(W.Accent),
+            contentAlignment = Alignment.Center) {
+            Icon(Ico.get(if (done) "check" else "chevron"), "Approve", tint = W.AccentInk, modifier = Modifier.size(20.dp))
+        }
+    }
+}

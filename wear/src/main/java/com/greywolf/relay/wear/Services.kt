@@ -44,6 +44,7 @@ class WearApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.channels(this)
+        ApproveHub.channel(this)
         WatchHub.init(this)
         // The watch app's own update channel. Installing needs "Install unknown apps", which Galaxy Watch has no
         // screen for: the setup steps grant it once with adb (see README).
@@ -64,6 +65,9 @@ class RelayWearListener : WearableListenerService() {
     override fun onMessageReceived(e: MessageEvent) {
         WatchHub.init(this)
         when (e.path) {
+            Paths.APPROVE_REQ -> runCatching { ApproveHub.receiveFromDataLayer(this, com.greywolf.relay.link.ApprovalJson.req(LinkJson.obj(e.data)), e.sourceNodeId) }
+                .onFailure { Log.w("RelayWear", "bad approval request", it) }
+            Paths.APPROVE_CANCEL -> runCatching { ApproveHub.cancel(this, LinkJson.obj(e.data).optString("id")) }
             Paths.NOTIFY -> runCatching { Notifier.receive(this, LinkJson.note(LinkJson.obj(e.data))) }.onFailure { Log.w("RelayWear", "bad note", it) }
             // the phone asking who's there: answer with this watch's version, then update the status
             Paths.HELLO -> PhoneLink.scope.launch {
@@ -223,6 +227,11 @@ class LanService : Service() {
                     s.seal("ack", JSONObject().put("id", n.id))
                 }
                 "hello" -> s.seal("hello", LinkJson.hello(WatchHub.hello(this)))
+                "approve_req" -> {
+                    val shown = ApproveHub.receive(this, com.greywolf.relay.link.ApprovalJson.req(m.body), ApproveHub.Origin(com.greywolf.relay.link.Via.WIFI))
+                    if (shown != null) s.seal("approve_reply", com.greywolf.relay.link.ApprovalJson.reply(shown)) else s.seal("ack", JSONObject())
+                }
+                "approve_cancel" -> { ApproveHub.cancel(this, m.body.optString("id")); s.seal("ack", JSONObject()) }
                 "unpair" -> {
                     store.clear(); sealer = null
                     WatchHub.updateStatus { it.copy(wifiPairedWith = "") }

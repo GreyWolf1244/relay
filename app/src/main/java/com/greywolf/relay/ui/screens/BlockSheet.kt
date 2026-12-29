@@ -40,6 +40,7 @@ data class PickLists(
 @Composable
 fun BlockEditor(block: Block, lists: PickLists, onSave: (Block) -> Unit, onRemove: () -> Unit, onGrantBt: () -> Unit = {}) {
     val def = block.def ?: return
+    if (def.type == "lock") { LockEditor(block, onSave, onRemove); return }
     var b by remember(block.uid) { mutableStateOf(block) }
     var pinA by remember(block.uid) { mutableStateOf("") }
     var pinB by remember(block.uid) { mutableStateOf("") }

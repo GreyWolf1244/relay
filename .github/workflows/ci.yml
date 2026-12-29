@@ -18,10 +18,10 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests (condition evaluator, trigger matching, action runner, rule model)
-        run: ./gradlew :app:testDebugUnitTest --tests '*EngineTest*' --tests '*ModelTest*' --console=plain
+        run: ./gradlew :app:testDebugUnitTest --tests '*EngineTest*' --tests '*ModelTest*' --tests '*LockTest*' --console=plain
       - name: Uplink unit tests
         run: ./gradlew :uplink:testDebugUnitTest --console=plain
-      - name: Watch link unit tests (protocol, PIN pairing, sealed messages)
+      - name: Watch link unit tests (protocol, PIN pairing, sealed messages, watch approval)
         run: ./gradlew :link:testDebugUnitTest --console=plain
       - name: Record Compose screenshots (Roborazzi)
         run: ./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*' --console=plain

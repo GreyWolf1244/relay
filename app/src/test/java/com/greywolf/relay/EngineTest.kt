@@ -236,7 +236,7 @@ class EngineTest {
         val withRun = d.create().with("title" to "Phone at {battery}%", "run" to "r1", "runName" to "Flashlight")
         assertEquals("notify watch “Phone at {battery}%” + Flashlight button", Catalog.sentence(withRun))
         assertTrue(Catalog.missing(d.create()).isEmpty())
-        assertEquals(listOf("watch_notify"), Catalog.search(Kind.ACTION, "watch").map { it.type })
+        assertEquals(listOf("lock", "watch_notify"), Catalog.search(Kind.ACTION, "watch").map { it.type }) // the lock can be approved on the watch
         // the runner hands it to the performer like any action
         val f = Fake()
         Runner(f, { home }, mutableMapOf(), sleep = {}).run(listOf(Step.Do(withRun)))

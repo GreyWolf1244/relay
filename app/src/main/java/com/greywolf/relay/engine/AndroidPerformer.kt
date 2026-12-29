@@ -23,6 +23,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.greywolf.relay.R
 import com.greywolf.relay.core.Block
+import com.greywolf.relay.core.LockStyle
+import com.greywolf.relay.core.UnlockMethod
 import com.greywolf.relay.core.Interp
 import com.greywolf.relay.core.Perm
 import com.greywolf.relay.core.PerformResult
@@ -58,7 +60,7 @@ class AndroidPerformer(private val ctx: Context, private val ruleId: String = ""
             "volume" -> volume(block.p("stream").ifBlank { "media" }, block.int("level", 60))
             "ringer" -> ringer(block.p("mode").ifBlank { "vibrate" })
             "dnd" -> dnd(block.p("mode").ifBlank { "alarms" })
-            "lock" -> lock(block, t("message"))
+            "lock" -> lock(block, snapshot)
             "launch" -> launch(block.p("pkg"))
             "url" -> openUrl(t("url"))
             "vibrate" -> vibrate(block.p("pattern").ifBlank { "short" })
@@ -134,15 +136,19 @@ class AndroidPerformer(private val ctx: Context, private val ruleId: String = ""
         return PerformResult.ok()
     }
 
-    private fun lock(b: Block, message: String): PerformResult {
+    private fun lock(b: Block, snapshot: Snapshot): PerformResult {
         val hash = b.p("pin")
         if (!PinHash.isSet(hash)) return PerformResult.fail("no PIN set on this lock")
         if (!Perms.granted(ctx, Perm.OVERLAY) && RelayAccessibility.instance == null) return PerformResult.fail("needs “Display over other apps”")
         val auto = b.int("auto", 0)
-        val st = LockState(true, hash, message.ifBlank { "Phone's resting." }, if (auto > 0) System.currentTimeMillis() + auto * 60_000L else 0, "")
+        val style = LockStyle.KEYS.mapNotNull { k -> b.params[k]?.let { k to it } }.toMap().toMutableMap()
+        for (k in listOf("title", "message", "owner")) style[k]?.let { style[k] = Interp.apply(it, snapshot) }
+        if (style["message"].isNullOrBlank() && !b.params.containsKey("message")) style["message"] = "Phone's resting."
+        val st = LockState(true, hash, style["message"].orEmpty(), if (auto > 0) System.currentTimeMillis() + auto * 60_000L else 0, ruleName, style, ruleId)
         Store.get(ctx).setLock(st)
         onMain { LockOverlay.show(ctx) }
-        return PerformResult.ok()
+        val m = LockStyle.from(style).method
+        return PerformResult.ok(if (m == UnlockMethod.PIN) "" else m.label.lowercase())
     }
 
     private fun launch(pkg: String): PerformResult {

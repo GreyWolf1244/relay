@@ -16,7 +16,12 @@ data class Settings(
 )
 
 /** Lock screen state, persisted so a lock survives the app being killed or the phone restarting. */
-data class LockState(val active: Boolean = false, val pinHash: String = "", val message: String = "", val until: Long = 0, val ruleName: String = "")
+data class LockState(
+    val active: Boolean = false, val pinHash: String = "", val message: String = "", val until: Long = 0, val ruleName: String = "",
+    /** The lock block's look/keypad/behavior/unlock params (core/LockStyle), with {variables} already filled in. */
+    val style: Map<String, String> = emptyMap(),
+    val ruleId: String = "",
+)
 
 /**
  * Everything Relay keeps, in its private files: rules.json, log.json, vars.json and a small prefs file.
@@ -87,12 +92,16 @@ class Store private constructor(private val ctx: Context) {
     fun lockState() = LockState(
         prefs.getBoolean("lock_active", false), prefs.getString("lock_hash", "") ?: "",
         prefs.getString("lock_msg", "") ?: "", prefs.getLong("lock_until", 0), prefs.getString("lock_rule", "") ?: "",
+        runCatching { org.json.JSONObject(prefs.getString("lock_style", "{}") ?: "{}").let { o -> o.keys().asSequence().associateWith { o.optString(it) } } }
+            .getOrDefault(emptyMap()),
+        prefs.getString("lock_rule_id", "") ?: "",
     )
 
     fun setLock(s: LockState) {
         // commit(): must be on disk before anything can kill the process
         prefs.edit().putBoolean("lock_active", s.active).putString("lock_hash", s.pinHash).putString("lock_msg", s.message)
-            .putLong("lock_until", s.until).putString("lock_rule", s.ruleName).commit()
+            .putLong("lock_until", s.until).putString("lock_rule", s.ruleName)
+            .putString("lock_style", org.json.JSONObject(s.style as Map<*, *>).toString()).putString("lock_rule_id", s.ruleId).commit()
     }
 
     companion object {
