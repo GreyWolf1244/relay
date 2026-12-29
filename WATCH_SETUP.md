@@ -6,7 +6,7 @@ Wear OS can't install an APK by tapping it. Two ways, pick one:
 
 Universal Installer (Play Store / F-Droid, by pass-with-high-score) has a phone app and a Wear OS app, and **Quick Drop** sends an APK from the phone to the watch with a short PIN.
 
-1. **Phone:** download **Relay-Watch-1.1.0.apk** from the Drive link. Install **Universal Installer** on the phone and on the watch (watch: Play Store on the watch, search "Universal Installer").
+1. **Phone:** download **Relay-Watch-1.1.0.apk** from https://drive.google.com/file/d/1g7PViOC5OiUvoWrcG58pbE5UC-7S2I7A/view (or Relay › Settings › Watch › Get Relay Watch APK). Install **Universal Installer** on the phone and on the watch (watch: Play Store on the watch, search "Universal Installer").
 2. **Phone:** open Universal Installer › **Quick Drop** › **Drop APK** › pick **Relay-Watch-1.1.0.apk**. It uploads it (to Universal Installer's server, briefly) and shows a PIN.
 3. **Watch:** open Universal Installer › **PIN** › type that PIN › it downloads › **Install**.
 4. Open **Relay** on the watch and allow notifications. Then on the phone: Relay › Settings › **Watch** › **Send test**.
@@ -26,7 +26,7 @@ The phone installs it over Wi-Fi with **Bugjaeger** (free on the Play Store, has
 
 **You need:** the phone that has Relay 1.2.0, the watch, and both on the **same Wi-Fi**.
 
-1. **On the phone:** install **Bugjaeger Mobile ADB** from the Play Store, then download **Relay-Watch-1.1.0.apk** from the Drive link (it lands in Downloads).
+1. **On the phone:** install **Bugjaeger Mobile ADB** from the Play Store, then download **Relay-Watch-1.1.0.apk** from the Drive link above (it lands in Downloads).
 2. **Watch on Wi-Fi:** watch Settings › Connections › Wi-Fi › join the same network as the phone.
 3. **Developer options:** watch Settings › About watch › Software information › tap **Software version** 5 times until it says developer mode is on.
 4. **Debugging:** watch Settings › **Developer options** › turn on **ADB debugging**, then **Wireless debugging** (tap Allow / "Always allow on this network" if asked).

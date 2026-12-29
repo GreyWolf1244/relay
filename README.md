@@ -46,10 +46,34 @@ A **Wear OS companion app** (module `:wear`, same applicationId `com.greywolf.re
 - PIN pairing resists eavesdroppers and devices posing as the phone (5 online guesses of a 6-digit PIN). It isn't a full PAKE: a device on the same network posing as the *watch* while you type the PIN could try to guess it offline within ~20 s. Pair at home.
 - The Data Layer can't reach a watch that's paired to someone else's phone; that's what the Wi-Fi link is for.
 
+## What's new in 1.2.0 (phone) + watch 1.1.0: your own lock screen, and Approve on watch
+
+**Lock screen editor** (the "Lock screen with PIN" action, `ui/screens/LockEditor.kt`): a live, scaled-down preview of the real lock on top, then five sections in a tab bar so it never becomes one long page:
+- **Look**: background = colour (6) / gradient (6 presets) / your photo (copied into Relay, downscaled; Blur and Dim sliders; blur is done in software because Compose blur needs Android 12), accent colour (6), clock Large / Minimal / Hidden, show date.
+- **Text**: title, message and an optional owner line ("if found, call …"); `{battery}`, `{time}`, `{ssid}`, `{variables}` are filled in when the lock shows.
+- **Keypad**: PIN length 4–8 (fixed length unlocks as the last digit lands; locks made before 1.2 keep "Any length" + Unlock button), round or minimal keys, shuffle keys (new order each time), vibrate on key press, hide digits while typing. Changing the length asks for a new PIN; only a salted PBKDF2 hash is stored.
+- **Behavior**: unlock by itself after N min, wrong-PIN limit (3 / 5 / 8 / 10 tries) and wait (15 s – 10 min), Emergency call shown as always on (can't be switched off), the honest limitation note (notification shade, Safe mode).
+- **Unlock**: **PIN only** / **Approve on watch** (falls back to PIN) / **Watch and PIN** (both; if the watch can't be reached at all the PIN alone opens it and the lock says "Watch not connected — PIN only"), and how long the watch's request lasts (30 / 60 / 120 s).
+
+**Approve on watch** (`link/Approval.kt`, phone `engine/WatchApproval.kt` + `lock/LockOverlay.kt`, watch `wear/Approve.kt`):
+- When the lock shows, the phone sends an **ApprovalRequest** over the Data Layer and the PIN-paired Wi-Fi link at once: a fresh random 128-bit id (nonce), a one-time 256-bit secret, rule name, issue time and lifetime (default 60 s). Both links are already private (Data Layer only between apps with this package + signing key; Wi-Fi link AES-256-GCM sealed).
+- The watch admits it once per id (replays and stale requests are ignored), says **shown**, buzzes and opens a full-screen **Unlock phone?** prompt (also a full-screen-intent notification in case Android blocks a background start). **Approve is a swipe to the right end**, Deny is a small ✕. Replies carry HMAC-SHA256(secret, id | decision | time).
+- The phone accepts one decision per id, only before it expires, only with a valid MAC (replays, late or forged answers are refused and logged). Lock screen shows **Check your watch** (breathing rings) with **Use PIN instead**; if the watch hasn't said "shown" within **3 s**, or no watch is paired, or it's denied / runs out, the **PIN pad shows right away** with a short line why, plus **Ask watch again**. A late "shown" keeps the keypad but says the watch is asking now; a late approval still counts while the request is open.
+- Every outcome goes to the **Activity log** (asked via …, not reachable → PIN, approved → unlocked, denied, expired, unlocked with PIN, wrong-PIN lockout, timer unlock, emergency call).
+- Unit tests: `link/src/test/.../ApprovalTest.kt` (nonce freshness, approve flow, replay both ways, expiry, tampered/forged MAC, closed requests, stale/malformed, lifetime cap with skewed clocks) and `app/src/test/.../LockTest.kt` (3 s fallback timing, no-watch, shown → approved, timeout, deny, Use PIN, late shown/approval, Watch-and-PIN rules, lockout, shuffle, old-lock defaults).
+
+**Watch updates and Universal Installer**: the watch's Relay › Updates now checks whether this watch has an "Install unknown apps" screen for Relay. If it does, Install opens it once (then updates install in place). If the watch hides it (as Galaxy Watch is known to), it says to **update with Universal Installer** (Quick Drop from the phone, PIN on the watch). The phone's Settings › Watch shows **Get Relay Watch X APK** (from the watch Uplink manifest) when the watch is out of date. Universal Installer's own watch app has the same limit: on watches that hide the setting it tells you to grant *itself* the permission with `adb shell appops set app.pwhs.universalinstaller REQUEST_INSTALL_PACKAGES allow`, so installing Relay with it gives Relay no extra permission. See `WATCH_SETUP.md`.
+
+### Limits (honest)
+- Nothing here has run on the real OnePlus 6T / Galaxy Watch4 yet: the Data Layer + Wi-Fi delivery, the full-screen prompt from the background (Wear OS may only show the notification; tap it), the vibration, and whether the watch shows an "Install unknown apps" screen are unverified.
+- The approval is only as private as the link: Data Layer (Google, same signing key) or the PIN-paired Wi-Fi link. Anyone holding the unlocked watch can approve, the same as anyone who knows the PIN.
+- "Watch and PIN" falls back to PIN-only when the watch is unreachable, by design (so you're never locked out); someone who switches the watch's Bluetooth off gets the PIN-only lock.
+- Picked photos stay in Relay's storage until the app is cleared (old ones aren't pruned yet).
+
 ## Code map
 - `core/` pure Kotlin (unit-tested): `Model.kt` (Block / Cond / Step / Rule + tree edits), `Catalog.kt` (every block: params, permissions, sentence), `Engine.kt` (Evaluator, Triggers, Runner, Interp, PinHash, Decide), `Json.kt`, `Templates.kt`.
 - `engine/` Android: `RelayService` (foreground service + receivers/callbacks), `RelayEngine` (decides, runs, logs, schedules exact alarms), `AndroidPerformer` (actions), `Services.kt` (boot, alarms, accessibility, notification listener, QS tile, shortcut activity), `Perms.kt`, `Device.kt`.
-- `lock/LockOverlay.kt` the PIN lock window. `data/Store.kt` JSON files in app storage.
+- `lock/LockOverlay.kt` the lock window (+ the watch-approval session), `lock/LockPhoto.kt` photo import/blur, `core/Lock.kt` LockStyle / Lockout / WatchFlow / LockGate / Keypad (pure, unit-tested). `data/Store.kt` JSON files in app storage.
 - `ui/` Compose: Rules, Activity, Settings, rule editor, block picker, block settings, permissions wizard, lock screen, Updates, Watch (+ Pair with PIN sheet).
 - `engine/WatchLink.kt` phone side of the watch link (send order, queue/retry, status, PIN pairing, Wi-Fi server for watch → phone "Run rule"); `PhoneWearListener` (Data Layer messages from the watch).
 - `link/` (shared module): `Protocol.kt` (paths, WatchNote, Hello, codecs), `LinkCrypto.kt` (PIN pairing, Sealer, Frames, Retry), `LanLink.kt` (NSD + socket server/client, WifiKeeper), `DataLayer.kt` (+ PairStore). Unit tests: `link/src/test/.../LinkTest.kt`.
@@ -74,6 +98,11 @@ Signer SHA-256: `f1185ae61a2fa433f4795f1f4ced60d9f9b73ae1c41e03880bc2fc11e1fbd76
 - **Watch 1.0.0** (versionCode 1, same commit): `release/Relay-Watch-1.0.0.apk` (3.30 MB, sha256 3a10da4d…c490), published on the watch's Uplink channel.
   Drive (anyone with the link): https://drive.google.com/file/d/1WA9N3EBhnA9jwiSR0Jho6oV_VG2ziyKL/view . First install: `WATCH_SETUP.md`.
 
+- **1.2.0** (versionCode 3, Dec 29, 2026, built from commit f445d6e): lock screen editor + Approve on watch. `release/Relay-1.2.0.apk` (2.24 MB, sha256 061dd5fb…c1da), published through Uplink.
+  Drive (anyone with the link): https://drive.google.com/file/d/1K-Ant-gqdiIPjTlak4KPjJuRYwmxMMfV/view
+- **Watch 1.1.0** (versionCode 2, same commit): approval prompt, install-permission check. `release/Relay-Watch-1.1.0.apk` (3.39 MB, sha256 c49c871d…a7c0), published on the watch's Uplink channel.
+  Drive (anyone with the link): https://drive.google.com/file/d/1g7PViOC5OiUvoWrcG58pbE5UC-7S2I7A/view . Install / update: `WATCH_SETUP.md` (Universal Installer or Bugjaeger).
+
 ## Uplink (in-app updates)
 Watch app channel ("Uplink - Relay Watch"): folder `1rM2gkCcZCg8VUoiDdaSFlAts_afCK7gw`, manifest `1NNsyi71cJVa3VOr3YlEF9im-5smgPwc_` (same signer). Publish a watch release with `./publish_watch.sh release/Relay-Watch-X.Y.Z.apk "note"` (bump `versionCode` in `wear/build.gradle.kts`; the phone reads this manifest to say when the watch is out of date).
 
@@ -83,4 +112,4 @@ Same module and wording as Ebb: Settings › Updates (Uplink), **Check uplink**,
 - Publish: bump versionCode/versionName → push → sign the ci-out APK → `./publish_update.sh release/Relay-X.Y.Z.apk "note" "note"` (needs gws on fyrefox.drew@gmail.com).
 
 ## Screenshots
-`./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'` → `app/build/screenshots/`; watch (round, 227 dp): `./gradlew :wear:recordRoborazziDebug --tests '*WearScreenshotTest*'` → `wear/build/screenshots/` (CI: `ci-out` branch, watch under `wear/`). Copies per release in `screenshots/<version>/` (1.1.0: phone 11–18, `watch/w01–w07`).
+`./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'` → `app/build/screenshots/`; watch (round, 227 dp): `./gradlew :wear:recordRoborazziDebug --tests '*WearScreenshotTest*'` → `wear/build/screenshots/` (CI: `ci-out` branch, watch under `wear/`). Copies per release in `screenshots/<version>/` (1.1.0: phone 11–18, `watch/w01–w07`; 1.2.0: phone 06, 19–26 (+ fs1.3 variants), `watch/w07–w10`).
