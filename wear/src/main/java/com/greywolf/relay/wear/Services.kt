@@ -195,7 +195,7 @@ class LanService : Service() {
         "pair3" -> {
             val p = pairing ?: throw LinkError(LinkError.NOT_PAIRED, "pairing closed on the watch")
             try {
-                val rec = p.onPair3(req)
+                val (rec, reply) = p.onPair3(req)
                 store.save(rec)
                 store.lastSeen = System.currentTimeMillis()
                 sealer = null
@@ -204,7 +204,7 @@ class LanService : Service() {
                 WatchHub.setPair(PairUi.Paired(rec.peerName))
                 WatchHub.updateStatus { it.copy(wifiPairedWith = rec.peerName, wifiLinkOn = true) }
                 server.announce(serviceName(), attrs())
-                JSONObject().put("t", "pair4").put("ok", true)
+                reply
             } catch (e: LinkError) {
                 publishPin()
                 throw e

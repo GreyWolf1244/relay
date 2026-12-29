@@ -92,7 +92,8 @@ private fun Screen(state: ScalingLazyListState, content: androidx.wear.compose.f
         positionIndicator = { PositionIndicator(scalingLazyListState = state) },
         modifier = Modifier.background(W.Bg),
     ) {
-        ScalingLazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 28.dp, bottom = 40.dp),
+        ScalingLazyColumn(Modifier.fillMaxSize(), state = state, autoCentering = null,
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 34.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally, content = content)
     }
 }
@@ -205,7 +206,7 @@ fun NoteScreen(n: WatchNote, now: Long, onRun: (NoteButton) -> Unit = {}, onDism
                state: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0)) {
     val tint = Color(NoteColors.argb(n.color))
     Screen(state) {
-        item { IconDisc(n.icon, tint, tint.copy(alpha = 0.16f), 36.dp) }
+        item { IconDisc(n.icon, tint, tint.copy(alpha = 0.16f), 32.dp) }
         item { Text(n.title, style = MaterialTheme.typography.title3, color = W.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp)) }
         if (n.text.isNotBlank()) item {
             Text(n.text, style = MaterialTheme.typography.body2, color = W.Sub, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
@@ -260,7 +261,7 @@ fun PairScreen(ui: PairUi, now: Long, onDone: () -> Unit = {}) {
                     modifier = Modifier.padding(top = 4.dp))
             }
             is PairUi.Paired -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(22.dp)) {
-                IconDisc("check", W.AccentInk, W.Good, 44.dp)
+                IconDisc("check", W.AccentInk, W.Good, 38.dp)
                 Spacer(Modifier.height(10.dp))
                 Text("Paired", style = MaterialTheme.typography.title2, color = W.Text)
                 Text("with ${ui.phone}. The Wi-Fi link is on.", style = MaterialTheme.typography.caption2, color = W.Sub, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
@@ -284,9 +285,9 @@ fun PairScreen(ui: PairUi, now: Long, onDone: () -> Unit = {}) {
 fun UpdatesScreen(version: String, status: String, button: String?, onPrimary: () -> Unit, canInstall: Boolean,
                   state: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0)) {
     Screen(state) {
-        item { IconDisc("antenna", W.Accent, W.AccentSoft, 36.dp) }
+        item { IconDisc("antenna", W.Accent, W.AccentSoft, 32.dp) }
         item { Text("Relay $version", style = MaterialTheme.typography.title3, color = W.Text) }
-        item { Text(status, style = MaterialTheme.typography.caption2, color = W.Sub, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 10.dp)) }
+        item { Text(status, style = MaterialTheme.typography.caption2, color = W.Sub, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 18.dp)) }
         if (button != null) item {
             Chip(onClick = onPrimary, modifier = Modifier.fillMaxWidth(), label = { Text(button, maxLines = 1) },
                 colors = ChipDefaults.primaryChipColors(backgroundColor = W.Accent, contentColor = W.AccentInk))

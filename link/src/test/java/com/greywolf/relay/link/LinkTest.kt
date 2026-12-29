@@ -15,8 +15,8 @@ class LinkTest {
         val p = PhonePairing("OnePlus 6T", fast)
         val pair2 = w.onPair1(p.pair1())
         val pair3 = p.onPair2(pair2, typedPin)
-        val watchRec = w.onPair3(pair3)
-        val phoneRec = p.onPair4(JSONObject().put("t", "pair4").put("ok", true))
+        val (watchRec, pair4) = w.onPair3(pair3)
+        val phoneRec = p.onPair4(pair4)
         return phoneRec to watchRec
     }
 
@@ -55,12 +55,34 @@ class LinkTest {
         assertEquals("OnePlus 6T", watch.peerName)
     }
 
-    @Test fun wrongPinIsCaughtOnThePhoneBeforeAnythingIsSent() {
+    @Test fun wrongPinIsRefusedByTheWatchWhichRevealsNothing() {
         val w = WatchPairing("482913", "Watch", fast)
         val p = PhonePairing("Phone", fast)
         val pair2 = w.onPair1(p.pair1())
-        val e = assertThrows(LinkError::class.java) { p.onPair2(pair2, "482914") }
+        assertFalse(pair2.has("confirm")) // nothing to guess the PIN against offline
+        val pair3 = p.onPair2(pair2, "482914")
+        val e = assertThrows(LinkError::class.java) { w.onPair3(pair3) }
         assertEquals(LinkError.WRONG_PIN, e.code)
+        assertEquals(1, w.failures)
+        // the phone turns the watch's refusal into the same error
+        val refusal = JSONObject().put("t", "pair4").put("ok", false).put("code", LinkError.WRONG_PIN)
+        assertEquals(LinkError.WRONG_PIN, assertThrows(LinkError::class.java) { p.onPair4(refusal) }.code)
+    }
+
+    @Test fun phoneRejectsAFakeWatch() {
+        val p = PhonePairing("Phone", fast)
+        val fake = WatchPairing("999999", "Evil", fast)   // doesn't know the real PIN
+        val pair3 = p.onPair2(fake.onPair1(p.pair1()), "123456")
+        assertThrows(LinkError::class.java) { fake.onPair3(pair3) }
+        // even a forged "ok" without the right confirm is refused
+        val forged = JSONObject().put("t", "pair4").put("ok", true).put("confirm", ByteArray(32).b64())
+        assertEquals(LinkError.NOT_PAIRED, assertThrows(LinkError::class.java) { p.onPair4(forged) }.code)
+    }
+
+    @Test fun unfinishedAttemptsCountAgainstThePin() {
+        val w = WatchPairing("111111", "Watch", fast)
+        repeat(WatchPairing.MAX_FAILURES + 1) { w.onPair1(PhonePairing("Probe", fast).pair1()) }
+        assertTrue(w.locked)
     }
 
     @Test fun watchRejectsAForgedConfirmAndLocksAfterFiveTries() {

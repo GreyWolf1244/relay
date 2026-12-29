@@ -44,14 +44,15 @@ internal fun String.unb64(): ByteArray = try { Base64.getDecoder().decode(this) 
  * Wi-Fi pairing with a 6-digit PIN shown on the watch and typed on the phone.
  *
  * 1. phone → watch  `pair1`: phone EC public key (P-256) + nonce + phone name
- * 2. watch → phone  `pair2`: watch public key + nonce + pair id + watch name + watchConfirm
- * 3. phone → watch  `pair3`: phoneConfirm
- * 4. watch → phone  `pair4`: ok
+ * 2. watch → phone  `pair2`: watch public key + nonce + pair id + watch name
+ * 3. phone → watch  `pair3`: phoneConfirm (proves the phone knows the PIN)
+ * 4. watch → phone  `pair4`: ok + watchConfirm (proves the watch does), or a refusal
  *
  * Both sides compute an ECDH secret Z, a PIN key = PBKDF2(PIN, SHA-256(transcript)) and K = HMAC(pinKey, Z ‖ transcript).
- * The confirms are HMAC(K, "watch") / HMAC(K, "phone") and the long-term link key is HMAC(K, "link"). Someone only
- * listening learns nothing (ECDH); someone in the middle without the PIN can't produce a confirm. The watch allows 5
- * wrong tries per PIN, and a PIN lasts 3 minutes.
+ * The confirms are HMAC(K, "phone") / HMAC(K, "watch") and the long-term link key is HMAC(K, "link"). Someone only
+ * listening learns nothing (ECDH). The watch reveals its confirm only after the phone's checks out, so a device
+ * pretending to be the phone gets nothing to guess the PIN against offline: just 5 online tries per PIN (a PIN lasts
+ * 3 minutes, and a wrong try or an unfinished attempt counts).
  */
 object Pairing {
     const val ITERATIONS = 60_000
@@ -115,6 +116,7 @@ class WatchPairing(
 
     fun onPair1(m: JSONObject): JSONObject {
         if (locked) throw LinkError(LinkError.LOCKED, "too many wrong PINs; a new PIN is on the watch")
+        if (keys != null) failures++ // the previous attempt never finished: count it
         val phonePub = m.optString("pub").unb64()
         val phoneNonce = m.optString("nonce").unb64()
         phoneName = m.optString("name").take(40).ifBlank { "Phone" }
@@ -122,19 +124,18 @@ class WatchPairing(
         val t = Pairing.transcript(phonePub, pub, phoneNonce, watchNonce, pairId)
         val k = Pairing.derive(pin, kp.private, phonePub, t, iterations)
         keys = Keys(k)
-        return JSONObject().put("t", "pair2").put("pub", pub.b64()).put("nonce", watchNonce.b64()).put("pair", pairId)
-            .put("name", watchName).put("confirm", k.watchConfirm.b64())
+        return JSONObject().put("t", "pair2").put("pub", pub.b64()).put("nonce", watchNonce.b64()).put("pair", pairId).put("name", watchName)
     }
 
-    /** Checks the phone's confirm; on success returns what to keep, else counts a failure and throws WRONG_PIN. */
-    fun onPair3(m: JSONObject, now: Long = System.currentTimeMillis()): PairRecord {
+    /** Checks the phone's confirm. On success returns what to keep and the pair4 reply (with the watch's confirm); else counts a failure and throws WRONG_PIN. */
+    fun onPair3(m: JSONObject, now: Long = System.currentTimeMillis()): Pair<PairRecord, JSONObject> {
         val k = keys?.k ?: throw LinkError(LinkError.BAD_FRAME, "pair3 before pair1")
         keys = null
         if (!MessageDigest.isEqual(k.phoneConfirm, m.optString("confirm").unb64())) {
             failures++
             throw LinkError(LinkError.WRONG_PIN, "wrong PIN")
         }
-        return PairRecord(pairId, k.linkKey, phoneName, now)
+        return PairRecord(pairId, k.linkKey, phoneName, now) to JSONObject().put("t", "pair4").put("ok", true).put("confirm", k.watchConfirm.b64())
     }
 
     companion object {
@@ -148,23 +149,27 @@ class PhonePairing(private val phoneName: String, private val iterations: Int = 
     private val kp = Pairing.keyPair()
     private val phoneNonce = Pairing.nonce()
     private var record: PairRecord? = null
+    private var watchConfirm: ByteArray? = null
 
     fun pair1(): JSONObject = JSONObject().put("t", "pair1").put("pub", kp.public.encoded.b64()).put("nonce", phoneNonce.b64()).put("name", phoneName)
 
-    /** Verifies the watch knows the same PIN. Returns the pair3 message to send; the record is ready after pair4. */
+    /** Derives the keys from the PIN typed on the phone. Returns the pair3 message (the phone's confirm). */
     fun onPair2(m: JSONObject, pin: String, now: Long = System.currentTimeMillis()): JSONObject {
         val watchPub = m.optString("pub").unb64()
         val pairId = m.optString("pair").filter { it.isLetterOrDigit() }.take(16)
         if (pairId.isEmpty()) throw LinkError(LinkError.BAD_FRAME, "no pair id")
         val t = Pairing.transcript(kp.public.encoded, watchPub, phoneNonce, m.optString("nonce").unb64(), pairId)
         val k = Pairing.derive(pin, kp.private, watchPub, t, iterations)
-        if (!MessageDigest.isEqual(k.watchConfirm, m.optString("confirm").unb64())) throw LinkError(LinkError.WRONG_PIN, "wrong PIN")
         record = PairRecord(pairId, k.linkKey, m.optString("name").take(40).ifBlank { "Watch" }, now)
+        watchConfirm = k.watchConfirm
         return JSONObject().put("t", "pair3").put("confirm", k.phoneConfirm.b64())
     }
 
+    /** The watch's answer: a refusal (wrong PIN / locked) or ok with its own confirm, which must match. */
     fun onPair4(m: JSONObject): PairRecord {
         if (m.optString("t") != "pair4" || !m.optBoolean("ok")) throw LinkError(m.optString("code").ifBlank { LinkError.WRONG_PIN }, m.optString("error").ifBlank { "the watch refused the PIN" })
+        val want = watchConfirm ?: throw LinkError(LinkError.BAD_FRAME, "pair4 before pair2")
+        if (!MessageDigest.isEqual(want, m.optString("confirm").unb64())) throw LinkError(LinkError.NOT_PAIRED, "that isn't the watch showing this PIN")
         return record ?: throw LinkError(LinkError.BAD_FRAME, "pair4 before pair2")
     }
 }

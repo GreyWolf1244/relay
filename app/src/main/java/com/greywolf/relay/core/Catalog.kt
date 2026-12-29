@@ -294,7 +294,7 @@ object Catalog {
                 Param("color", "Color", PKind.ColorPick, "blue"),
                 Param("dismiss", "Dismiss button", choice("yes" to "Show", "no" to "Hide"), "yes"),
                 Param("run", "“Run rule” button", PKind.RuleRef, hint = "No button", optional = true),
-                Param("runLabel", "Button label", PKind.Text, hint = "Run", optional = true),
+                Param("runLabel", "Button label", PKind.Text, hint = "Empty = the rule's name", optional = true),
             ), icon = "watch",
             limitation = null) {
             "notify watch ${quoted(it.p("title").ifBlank { "Relay" })}" + if (it.p("run").isNotBlank()) " + ${it.name("run", "a rule")} button" else ""
