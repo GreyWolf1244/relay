@@ -20,8 +20,8 @@ android {
         applicationId = "com.greywolf.relay"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
         // Uplink manifest for Relay (stable channel) on Daniel's Google Drive, and the release key every update must carry
         buildConfigField("String", "UPLINK_MANIFEST_ID", "\"1c4IxNuwMLfjxKg8VX7FCFSzo9X7eF2mn\"")
         // The watch app's Uplink manifest, read to tell when the watch app is out of date

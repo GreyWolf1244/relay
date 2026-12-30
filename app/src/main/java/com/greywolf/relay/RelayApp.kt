@@ -11,6 +11,8 @@ class RelayApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifs.channels(this)
+        // referenced in code so resource shrinking can never drop it again (Play services reads it by name)
+        android.util.Log.d("Relay", "wear capabilities: " + resources.getStringArray(com.greywolf.relay.R.array.android_wear_capabilities).joinToString())
         initUplink(this)
         RelayService.start(this)
         runCatching { RelayEngine.scheduleTimes(this) }

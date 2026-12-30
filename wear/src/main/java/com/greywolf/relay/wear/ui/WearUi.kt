@@ -151,7 +151,7 @@ fun HomeScreen(
             ToggleChip(
                 checked = s.wifiLinkOn, onCheckedChange = onWifiLink, modifier = Modifier.fillMaxWidth(),
                 label = { Text("Wi-Fi link", maxLines = 1) },
-                secondaryLabel = { Text(if (s.wifiLinkOn) (if (s.wifiUp) "On · ${s.wifiPairedWith}" else "Waiting for Wi-Fi") else "Off · uses less battery", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                secondaryLabel = { Text(if (s.wifiLinkOn) (if (s.wifiPausedCharging) "Paused while charging" else if (s.wifiUp) "On · ${s.wifiPairedWith}" else "Waiting for Wi-Fi") else "Off · uses less battery", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 toggleControl = { Icon(ToggleChipDefaults.switchIcon(s.wifiLinkOn), null) },
                 colors = ToggleChipDefaults.toggleChipColors(checkedStartBackgroundColor = W.Surface, checkedEndBackgroundColor = W.Surface,
                     uncheckedStartBackgroundColor = W.Surface, uncheckedEndBackgroundColor = W.Surface, checkedToggleControlColor = W.Accent),

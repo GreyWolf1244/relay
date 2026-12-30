@@ -91,6 +91,15 @@ object Notifier {
         return true
     }
 
+    /** A plain one-off note from Relay itself (e.g. the Wi-Fi link switched itself off). */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun serviceNote(ctx: Context, title: String, text: String) {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val n = androidx.core.app.NotificationCompat.Builder(ctx, channel(Vibe.SHORT)).setSmallIcon(R.drawable.ic_stat_relay)
+            .setContentTitle(title).setContentText(text).setAutoCancel(true).build()
+        NotificationManagerCompat.from(ctx).notify(91, n)
+    }
+
     fun cancel(ctx: Context, id: String) = NotificationManagerCompat.from(ctx).cancel(notifId(id))
 
     /** A short follow-up on the same notification ("Asked your phone to run …"). */

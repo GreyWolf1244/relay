@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -44,6 +45,8 @@ class WearApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.channels(this)
+        // referenced in code so resource shrinking can never drop it again (Play services reads it by name)
+        android.util.Log.d("Relay", "wear capabilities: " + resources.getStringArray(com.greywolf.relay.wear.R.array.android_wear_capabilities).joinToString())
         ApproveHub.channel(this)
         WatchHub.init(this)
         // The watch app's own update channel. Installing needs "Install unknown apps", which Galaxy Watch has no
@@ -103,15 +106,61 @@ class LanService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var downJob: Job? = null
+    private var charging = false
+    private val power = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_POWER_CONNECTED -> setCharging(true)
+                Intent.ACTION_POWER_DISCONNECTED -> setCharging(false)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         WatchHub.init(this)
         goForeground()
         server = LanServer(this) { req, _ -> handle(req) }
         wifi = WifiKeeper(this)
+        // crash-loop guard: if this service keeps getting restarted, turn the Wi-Fi link off instead of fighting the system
+        if (Prefs.noteStart(this)) {
+            Log.w("RelayWear", "Wi-Fi link restarted too often; turning it off")
+            Prefs.setWifiLink(this, false)
+            WatchHub.updateStatus { it.copy(wifiLinkOn = false, wifiUp = false) }
+            Notifier.serviceNote(this, "Relay turned its Wi-Fi link off", "It kept restarting. Switch it back on in Relay if you need it.")
+            stopSelf(); return
+        }
+        registerReceiver(power, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED) })
+        charging = isCharging()
+        if (charging) WatchHub.updateStatus { it.copy(wifiPausedCharging = true, wifiUp = false) } else holdWifi()
+    }
+
+    private fun isCharging(): Boolean {
+        val b = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
+        return b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
+    }
+
+    /** On the charger the Wi-Fi link lets go of Wi-Fi and stops announcing (pairing still works if you open it). */
+    private fun setCharging(on: Boolean) {
+        if (on == charging) return
+        charging = on
+        WatchHub.updateStatus { it.copy(wifiPausedCharging = on && pairing == null) }
+        if (on && pairing == null) { downJob?.cancel(); wifi.release(); server.stop(); WatchHub.updateStatus { it.copy(wifiUp = false) } }
+        else if (!on) holdWifi()
+    }
+
+    private fun holdWifi() {
         wifi.hold { up ->
             WatchHub.updateStatus { it.copy(wifiUp = up) }
-            if (up) scope.launch { startServer() } else { server.stop() }
+            if (up) {
+                // Wi-Fi often blips when Bluetooth reconnects: don't tear the server down and re-announce for that
+                downJob?.cancel(); downJob = null
+                if (!server.running) scope.launch { startServer() }
+            } else {
+                downJob?.cancel()
+                downJob = scope.launch { delay(20_000); if (wifi.network == null) server.stop() }
+            }
         }
     }
 
@@ -162,6 +211,7 @@ class LanService : Service() {
 
     private fun beginPairing() {
         pairing = WatchPairing(Pairing.newPin(), (Build.MODEL ?: "Watch").take(30))
+        if (charging) { WatchHub.updateStatus { it.copy(wifiPausedCharging = false) }; holdWifi() }
         if (wifi.network == null || !server.running) WatchHub.setPair(PairUi.WaitingForWifi)
         else { server.announce(serviceName(), attrs()); publishPin() }
         pinJob?.cancel()
@@ -185,6 +235,7 @@ class LanService : Service() {
 
     private fun endPairing() {
         pinJob?.cancel(); pairing = null
+        if (charging) { wifi.release(); server.stop(); WatchHub.updateStatus { it.copy(wifiPausedCharging = true, wifiUp = false) } }
         if (WatchHub.pair.value !is PairUi.Paired) WatchHub.setPair(PairUi.Off)
         if (server.running) server.announce(serviceName(), attrs())
         if (!Prefs.wifiLink(this)) stopSelf()
@@ -246,6 +297,8 @@ class LanService : Service() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(power) }
+        downJob?.cancel()
         wifi.release()
         server.destroy()
         scope.cancel()

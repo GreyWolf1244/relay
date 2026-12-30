@@ -23,6 +23,8 @@ data class LinkStatus(
     val wifiLinkOn: Boolean = false,
     /** Wi-Fi link: the watch is on Wi-Fi and announcing itself. */
     val wifiUp: Boolean = false,
+    /** Wi-Fi link paused because the watch is on its charger (it costs nothing to hold, but it was the suspect in a stuck charging screen). */
+    val wifiPausedCharging: Boolean = false,
     val checkedAt: Long = 0,
 ) {
     val connected get() = via != Via.NONE
@@ -108,4 +110,12 @@ object Prefs {
     private fun sp(ctx: Context) = ctx.getSharedPreferences("relay_wear", Context.MODE_PRIVATE)
     fun wifiLink(ctx: Context) = sp(ctx).getBoolean("wifi_link", false)
     fun setWifiLink(ctx: Context, on: Boolean) = sp(ctx).edit().putBoolean("wifi_link", on).apply()
+
+    /** Records a Wi-Fi link start; true when it has started more than 6 times in 10 minutes (a restart loop). */
+    fun noteStart(ctx: Context): Boolean {
+        val now = System.currentTimeMillis()
+        val l = (sp(ctx).getString("lan_starts", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.filter { now - it < 10 * 60_000L } + now
+        sp(ctx).edit().putString("lan_starts", l.takeLast(10).joinToString(",")).commit()
+        return l.size > 6
+    }
 }

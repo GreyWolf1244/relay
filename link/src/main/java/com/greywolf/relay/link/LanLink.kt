@@ -67,6 +67,13 @@ class LanServer(
 
     /** (Re)announce with new attributes, e.g. when pairing mode turns on or off. */
     fun announce(serviceName: String, attrs: Map<String, String>) {
+        // re-registering with mDNS over and over (Wi-Fi dropping in and out) can wedge the system's NSD service on
+        // some watches: only re-announce when something actually changed, and never more than once every 5 s
+        val key = "$serviceName|$port|" + attrs.toSortedMap().toString()
+        val now = System.currentTimeMillis()
+        if (reg != null && key == lastKey) return
+        if (reg != null && now - lastAt < 5_000) { pending = serviceName to attrs; scheduleRetry(); return }
+        lastKey = key; lastAt = now; pending = null
         unregister()
         val info = NsdServiceInfo().apply {
             this.serviceName = serviceName
@@ -82,6 +89,16 @@ class LanServer(
         }
         reg = l
         runCatching { nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { Log.w(TAG, "register", it) }
+    }
+
+    @Volatile private var lastKey = ""
+    @Volatile private var lastAt = 0L
+    @Volatile private var pending: Pair<String, Map<String, String>>? = null
+    private var retry: kotlinx.coroutines.Job? = null
+
+    private fun scheduleRetry() {
+        if (retry?.isActive == true) return
+        retry = scope.launch { kotlinx.coroutines.delay(5_000); pending?.let { (n, a) -> if (running) announce(n, a) } }
     }
 
     private fun unregister() {
@@ -113,6 +130,7 @@ class LanServer(
     }
 
     fun stop() {
+        retry?.cancel(); pending = null; lastKey = ""
         unregister()
         runCatching { server?.close() }
         server = null
