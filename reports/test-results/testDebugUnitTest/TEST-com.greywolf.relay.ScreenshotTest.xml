@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.greywolf.relay.ScreenshotTest" tests="34" skipped="0" failures="0" errors="0" timestamp="2026-12-30T04:57:43" hostname="runnervmee2he" time="20.428">
+  <properties/>
+  <testcase name="batteryGuide" classname="com.greywolf.relay.ScreenshotTest" time="11.522"/>
+  <testcase name="activity" classname="com.greywolf.relay.ScreenshotTest" time="0.486"/>
+  <testcase name="editorFull" classname="com.greywolf.relay.ScreenshotTest" time="0.655"/>
+  <testcase name="wizard_fs13" classname="com.greywolf.relay.ScreenshotTest" time="0.277"/>
+  <testcase name="editor" classname="com.greywolf.relay.ScreenshotTest" time="0.333"/>
+  <testcase name="lockWatchAndPin" classname="com.greywolf.relay.ScreenshotTest" time="0.256"/>
+  <testcase name="editor_fs13" classname="com.greywolf.relay.ScreenshotTest" time="0.333"/>
+  <testcase name="picker" classname="com.greywolf.relay.ScreenshotTest" time="0.419"/>
+  <testcase name="lockPhoto" classname="com.greywolf.relay.ScreenshotTest" time="0.34"/>
+  <testcase name="lock_fs13" classname="com.greywolf.relay.ScreenshotTest" time="0.209"/>
+  <testcase name="pairPin" classname="com.greywolf.relay.ScreenshotTest" time="0.299"/>
+  <testcase name="wizard" classname="com.greywolf.relay.ScreenshotTest" time="0.186"/>
+  <testcase name="lockEditorKeypad" classname="com.greywolf.relay.ScreenshotTest" time="0.291"/>
+  <testcase name="lockPinFallback" classname="com.greywolf.relay.ScreenshotTest" time="0.234"/>
+  <testcase name="notifyWatch_fs13" classname="com.greywolf.relay.ScreenshotTest" time="0.355"/>
+  <testcase name="updates" classname="com.greywolf.relay.ScreenshotTest" time="0.453"/>
+  <testcase name="lockEditorUnlock" classname="com.greywolf.relay.ScreenshotTest" time="0.211"/>
+  <testcase name="watch_fs13" classname="com.greywolf.relay.ScreenshotTest" time="0.19"/>
+  <testcase name="notifyWatchEditor" classname="com.greywolf.relay.ScreenshotTest" time="0.307"/>
+  <testcase name="lock" classname="com.greywolf.relay.ScreenshotTest" time="0.211"/>
+  <testcase name="lockEditorLook" classname="com.greywolf.relay.ScreenshotTest" time="0.215"/>
+  <testcase name="empty" classname="com.greywolf.relay.ScreenshotTest" time="0.203"/>
+  <testcase name="rules" classname="com.greywolf.relay.ScreenshotTest" time="0.22"/>
+  <testcase name="watch" classname="com.greywolf.relay.ScreenshotTest" time="0.161"/>
+  <testcase name="rules_fs13" classname="com.greywolf.relay.ScreenshotTest" time="0.206"/>
+  <testcase name="blockEditor" classname="com.greywolf.relay.ScreenshotTest" time="0.317"/>
+  <testcase name="notifyWatchEditorFull" classname="com.greywolf.relay.ScreenshotTest" time="0.265"/>
+  <testcase name="lockGradientMinimal" classname="com.greywolf.relay.ScreenshotTest" time="0.167"/>
+  <testcase name="lockCheckWatch" classname="com.greywolf.relay.ScreenshotTest" time="0.152"/>
+  <testcase name="lockFallback_fs13" classname="com.greywolf.relay.ScreenshotTest" time="0.167"/>
+  <testcase name="settings" classname="com.greywolf.relay.ScreenshotTest" time="0.202"/>
+  <testcase name="watchWifiQueued" classname="com.greywolf.relay.ScreenshotTest" time="0.211"/>
+  <testcase name="newRule" classname="com.greywolf.relay.ScreenshotTest" time="0.183"/>
+  <testcase name="lockEditor_fs13" classname="com.greywolf.relay.ScreenshotTest" time="0.19"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

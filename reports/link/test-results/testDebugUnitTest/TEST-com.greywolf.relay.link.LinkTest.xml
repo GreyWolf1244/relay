@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.greywolf.relay.link.LinkTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-30T04:57:27" hostname="runnervmee2he" time="0.414">
+  <properties/>
+  <testcase name="noteIsForgiving" classname="com.greywolf.relay.link.LinkTest" time="0.031"/>
+  <testcase name="framesRoundTripAndRejectJunk" classname="com.greywolf.relay.link.LinkTest" time="0.006"/>
+  <testcase name="sealedMessagesOpenOnTheOtherSide" classname="com.greywolf.relay.link.LinkTest" time="0.141"/>
+  <testcase name="phoneRejectsAFakeWatch" classname="com.greywolf.relay.link.LinkTest" time="0.017"/>
+  <testcase name="wrongPinIsRefusedByTheWatchWhichRevealsNothing" classname="com.greywolf.relay.link.LinkTest" time="0.011"/>
+  <testcase name="watchRejectsAForgedConfirmAndLocksAfterFiveTries" classname="com.greywolf.relay.link.LinkTest" time="0.039"/>
+  <testcase name="rightPinPairsBothSidesWithTheSameKey" classname="com.greywolf.relay.link.LinkTest" time="0.014"/>
+  <testcase name="helloAndRunRoundTrip" classname="com.greywolf.relay.link.LinkTest" time="0.0"/>
+  <testcase name="staleMessageIsRefused" classname="com.greywolf.relay.link.LinkTest" time="0.016"/>
+  <testcase name="pinsExpireAndLookRight" classname="com.greywolf.relay.link.LinkTest" time="0.004"/>
+  <testcase name="reflectedMessageIsRefused" classname="com.greywolf.relay.link.LinkTest" time="0.015"/>
+  <testcase name="tamperedOrForeignMessageIsRefused" classname="com.greywolf.relay.link.LinkTest" time="0.031"/>
+  <testcase name="noteRoundTrip" classname="com.greywolf.relay.link.LinkTest" time="0.002"/>
+  <testcase name="retryBacksOffThenSettlesAndExpires" classname="com.greywolf.relay.link.LinkTest" time="0.001"/>
+  <testcase name="replayedMessageIsRefused" classname="com.greywolf.relay.link.LinkTest" time="0.015"/>
+  <testcase name="eavesdropperWithADifferentPinGetsADifferentKey" classname="com.greywolf.relay.link.LinkTest" time="0.026"/>
+  <testcase name="unfinishedAttemptsCountAgainstThePin" classname="com.greywolf.relay.link.LinkTest" time="0.036"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.greywolf.relay.link.ApprovalTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-30T04:57:27" hostname="runnervmee2he" time="0.076">
+  <properties/>
+  <testcase name="watchIgnoresStaleAndMalformedRequests" classname="com.greywolf.relay.link.ApprovalTest" time="0.012"/>
+  <testcase name="lateApprovalAfterExpiryIsRefused" classname="com.greywolf.relay.link.ApprovalTest" time="0.038"/>
+  <testcase name="watchNeverShowsLongerThanTheRequestsLifetime" classname="com.greywolf.relay.link.ApprovalTest" time="0.0"/>
+  <testcase name="replayedApprovalIsRefused" classname="com.greywolf.relay.link.ApprovalTest" time="0.006"/>
+  <testcase name="forgedOrTamperedRepliesAreRefused" classname="com.greywolf.relay.link.ApprovalTest" time="0.002"/>
+  <testcase name="closedRequestRefusesLaterAnswers" classname="com.greywolf.relay.link.ApprovalTest" time="0.001"/>
+  <testcase name="unknownIdIsRefused" classname="com.greywolf.relay.link.ApprovalTest" time="0.001"/>
+  <testcase name="lifetimeIsClamped" classname="com.greywolf.relay.link.ApprovalTest" time="0.0"/>
+  <testcase name="idsAndSecretsAreFreshEveryTime" classname="com.greywolf.relay.link.ApprovalTest" time="0.005"/>
+  <testcase name="replayedRequestDoesNotPromptTwice" classname="com.greywolf.relay.link.ApprovalTest" time="0.0"/>
+  <testcase name="approveFlowsThrough" classname="com.greywolf.relay.link.ApprovalTest" time="0.002"/>
+  <testcase name="watchAnswersEachRequestOnlyOnce" classname="com.greywolf.relay.link.ApprovalTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

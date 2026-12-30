@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.greywolf.relay.link.OneUseLinkTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-30T04:57:28" hostname="runnervmee2he" time="0.023">
+  <properties/>
+  <testcase name="freshGrantIsAccepted" classname="com.greywolf.relay.link.OneUseLinkTest" time="0.004"/>
+  <testcase name="codecRoundTrips" classname="com.greywolf.relay.link.OneUseLinkTest" time="0.001"/>
+  <testcase name="pinsAreRandomAndNotTrivial" classname="com.greywolf.relay.link.OneUseLinkTest" time="0.007"/>
+  <testcase name="badPinsExpiryAndClocksAreRefused" classname="com.greywolf.relay.link.OneUseLinkTest" time="0.01"/>
+  <testcase name="replayIsRefused" classname="com.greywolf.relay.link.OneUseLinkTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
