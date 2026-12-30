@@ -22,8 +22,8 @@ android {
         applicationId = "com.greywolf.relay"
         minSdk = 30
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         // The watch app's own Uplink channel ("Uplink - Relay Watch" on Daniel's Drive); same release key as the phone app
         buildConfigField("String", "UPLINK_MANIFEST_ID", "\"1NNsyi71cJVa3VOr3YlEF9im-5smgPwc_\"")
         buildConfigField("String", "UPLINK_SIGNER_SHA256", "\"f1185ae61a2fa433f4795f1f4ced60d9f9b73ae1c41e03880bc2fc11e1fbd761\"")

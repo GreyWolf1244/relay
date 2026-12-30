@@ -66,6 +66,7 @@ private sealed interface Screen {
     data class Wizard(val page: Int) : Screen
     data object Updates : Screen
     data object Watch : Screen
+    data object OneUse : Screen
 }
 
 private sealed interface Sheet {
@@ -84,6 +85,7 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val granted by vm.granted.collectAsStateWithLifecycle()
     val watch by vm.watch.collectAsStateWithLifecycle()
+    val oneUse by remember { com.greywolf.relay.data.Store.get(ctx).oneUse }.collectAsStateWithLifecycle()
     var watchTest by remember { mutableStateOf<String?>(null) }
     var watchTesting by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -113,7 +115,7 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
         screen = when (val s = screen) {
             is Screen.Home -> Screen.Home(0)
             is Screen.Wizard -> if (s.page > 0) Screen.Wizard(s.page - 1) else { vm.onboarded(); Screen.Home(0) }
-            is Screen.Updates, is Screen.Watch -> Screen.Home(2)
+            is Screen.Updates, is Screen.Watch, is Screen.OneUse -> Screen.Home(2)
             is Screen.Editor -> Screen.Home(0)
         }
     }
@@ -144,6 +146,7 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
                                 onEngine = vm::setEngine, onPerms = { screen = Screen.Wizard(0) }, onBattery = { screen = Screen.Wizard(WizardPages - 1) },
                                 onUpdates = { screen = Screen.Updates }, onClearVars = vm::clearVars,
                                 onWatch = { screen = Screen.Watch },
+                                oneUse = oneUseSummary(oneUse, now), onOneUse = { screen = Screen.OneUse },
                             )
                         }
                     }
@@ -176,6 +179,14 @@ private fun RelayRoot(vm: RelayViewModel, deep: String?) {
                     onDone = { vm.onboarded(); RelayService.start(ctx); screen = Screen.Home(0) },
                     onClose = { vm.onboarded(); screen = Screen.Home(0) })
                 Screen.Updates -> UpdatesScreen { screen = Screen.Home(2) }
+                Screen.OneUse -> {
+                    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(30_000) } }
+                    OneUseScreen(oneUse, now, onBack = { screen = Screen.Home(2) },
+                        onSave = { pin, label, ttl ->
+                            com.greywolf.relay.data.Store.get(ctx).addOneUse(com.greywolf.relay.core.OneUse.make(pin, label, com.greywolf.relay.core.OneUsePin.PHONE, System.currentTimeMillis(), ttl))
+                        },
+                        onRevoke = { com.greywolf.relay.data.Store.get(ctx).removeOneUse(it) })
+                }
                 Screen.Watch -> {
                     LaunchedEffect(Unit) { vm.refreshWatch() }
                     WatchScreen(watch, now, onBack = { screen = Screen.Home(2) }, onPair = { sheet = Sheet.PairWatch },

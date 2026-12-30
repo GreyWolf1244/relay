@@ -17,6 +17,10 @@ object Paths {
     const val APPROVE_CANCEL = "/relay/approve_cancel"
     /** watch → phone: an [ApprovalReply] (shown / approve / deny). */
     const val APPROVE_REPLY = "/relay/approve_reply"
+    /** watch → phone: a [OneUseGrant] (a one-use PIN made on the watch). */
+    const val ONE_USE = "/relay/one_use"
+    /** phone → watch: a [OneUseAck]. */
+    const val ONE_USE_ACK = "/relay/one_use_ack"
 
     const val CAP_WATCH = "relay_watch"
     const val CAP_PHONE = "relay_phone"

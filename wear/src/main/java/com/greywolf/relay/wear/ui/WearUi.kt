@@ -122,6 +122,7 @@ fun HomeScreen(
     onWifiLink: (Boolean) -> Unit = {},
     onUpdates: () -> Unit = {},
     onClear: () -> Unit = {},
+    onOneUse: () -> Unit = {},
     state: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0),
 ) {
     val s = ui.status
@@ -136,6 +137,14 @@ fun HomeScreen(
         ui.notes.take(12).forEach { n -> item(key = n.id) { NoteCard(n, ui.now) { onNote(n) } } }
         if (ui.notes.isNotEmpty()) item {
             CompactChip(onClick = onClear, label = { Text("Clear all", color = W.Sub) }, colors = ChipDefaults.chipColors(backgroundColor = W.Surface))
+        }
+        item { SectionLabel("Phone lock") }
+        item {
+            Chip(onClick = onOneUse, modifier = Modifier.fillMaxWidth(),
+                label = { Text("One-use PIN", maxLines = 1) },
+                secondaryLabel = { Text("Opens your phone's lock once", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                icon = { Icon(Ico.get("lock"), null, Modifier.size(ChipDefaults.IconSize), tint = W.Accent) },
+                colors = ChipDefaults.chipColors(backgroundColor = W.Surface))
         }
         item { SectionLabel("Wi-Fi link") }
         if (s.wifiPairedWith.isNotBlank()) item {
@@ -419,6 +428,82 @@ fun SwipeToApprove(onApprove: () -> Unit, startFraction: Float = 0f) {
         Box(Modifier.padding(start = pad).offset { androidx.compose.ui.unit.IntOffset(x.value.toInt(), 0) }.size(thumb).clip(CircleShape).background(W.Accent),
             contentAlignment = Alignment.Center) {
             Icon(Ico.get(if (done) "check" else "chevron"), "Approve", tint = W.AccentInk, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+
+// ================================ One-use PIN ================================
+
+private fun clockText(at: Long): String =
+    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a"))
+
+private fun ttlLabel(ms: Long) = when {
+    ms < 3_600_000L -> "${ms / 60_000} min"
+    ms < 86_400_000L -> "${ms / 3_600_000L} h"
+    else -> "1 day"
+}
+
+/** Make a one-use PIN for the phone's Relay lock: pick how long it lasts, make it, read it off once the phone has it. */
+@Composable
+fun OneUseScreen(ui: com.greywolf.relay.wear.OneUseUi, ttlChoices: List<Long>, ttl: Long, onTtl: (Long) -> Unit, onMake: () -> Unit, onDone: () -> Unit,
+                 state: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0)) {
+    when (ui) {
+        com.greywolf.relay.wear.OneUseUi.Idle -> Screen(state) {
+            item { IconDisc("lock", W.Accent, W.AccentSoft, 32.dp) }
+            item { Text("One-use PIN", style = MaterialTheme.typography.title3, color = W.Text) }
+            item {
+                Text("Opens your phone's Relay lock once, then stops working.", style = MaterialTheme.typography.caption2, color = W.Sub,
+                    textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 14.dp))
+            }
+            item { SectionLabel("Lasts") }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ttlChoices.forEach { t ->
+                        val on = t == ttl
+                        CompactChip(onClick = { onTtl(t) }, label = { Text(ttlLabel(t), color = if (on) W.AccentInk else W.Sub, maxLines = 1) },
+                            colors = ChipDefaults.chipColors(backgroundColor = if (on) W.Accent else W.Surface))
+                    }
+                }
+            }
+            item {
+                Chip(onClick = onMake, modifier = Modifier.fillMaxWidth().padding(top = 4.dp), label = { Text("Make PIN", maxLines = 1) },
+                    icon = { Icon(Ico.get("lock"), null, Modifier.size(ChipDefaults.IconSize)) },
+                    colors = ChipDefaults.primaryChipColors(backgroundColor = W.Accent, contentColor = W.AccentInk, iconColor = W.AccentInk))
+            }
+        }
+        com.greywolf.relay.wear.OneUseUi.Sending -> Box(Modifier.fillMaxSize().background(W.Bg), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                CircularProgressIndicator(indicatorColor = W.Accent, trackColor = W.Raised, modifier = Modifier.size(34.dp), strokeWidth = 3.dp)
+                Spacer(Modifier.height(10.dp))
+                Text("Sending to phone…", style = MaterialTheme.typography.title3, color = W.Text)
+            }
+        }
+        is com.greywolf.relay.wear.OneUseUi.Ready -> Box(Modifier.fillMaxSize().background(W.Bg), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 20.dp)) {
+                Text("ONE-USE PIN", style = TextStyle(fontFamily = InterW, fontSize = 10.sp, fontWeight = FontWeight(650), letterSpacing = 1.2.sp, color = W.Muted))
+                Spacer(Modifier.height(4.dp))
+                Text("${ui.pin.take(3)} ${ui.pin.drop(3)}", style = TextStyle(fontFamily = InterW, fontSize = 38.sp, fontWeight = FontWeight(650),
+                    letterSpacing = 1.sp, color = W.Text), maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Ico.get("check"), null, tint = W.Good, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Saved on ${ui.phone.ifBlank { "your phone" }}", style = MaterialTheme.typography.caption3, color = W.Good, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text("Works once · until ${clockText(ui.expiresAt)}", style = MaterialTheme.typography.caption3, color = W.Sub, modifier = Modifier.padding(top = 2.dp))
+                Spacer(Modifier.height(8.dp))
+                CompactChip(onClick = onDone, label = { Text("Done") }, colors = ChipDefaults.primaryChipColors(backgroundColor = W.Accent, contentColor = W.AccentInk))
+            }
+        }
+        is com.greywolf.relay.wear.OneUseUi.Failed -> Box(Modifier.fillMaxSize().background(W.Bg), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                IconDisc("warn", W.Warn, W.Warn.copy(alpha = 0.15f), 38.dp)
+                Spacer(Modifier.height(8.dp))
+                Text(ui.message, style = MaterialTheme.typography.caption2, color = W.Sub, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                CompactChip(onClick = onMake, label = { Text("Try again") }, colors = ChipDefaults.primaryChipColors(backgroundColor = W.Accent, contentColor = W.AccentInk))
+            }
         }
     }
 }

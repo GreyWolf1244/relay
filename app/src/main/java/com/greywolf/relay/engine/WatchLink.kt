@@ -306,9 +306,35 @@ object WatchLink {
         return when (m.type) {
             "run_rule" -> { runRule(app, LinkJson.run(m.body)); s.seal("ack", JSONObject()) }
             "approve_reply" -> { WatchApproval.onReply(ApprovalJson.reply(m.body)); s.seal("ack", JSONObject()) }
+            "one_use" -> s.seal("one_use_ack", OneUseLink.ack(onOneUse(app, OneUseLink.grant(m.body), "Wi-Fi")))
             "hello" -> { onWatchHello(app, LinkJson.hello(m.body)); flushNow(app); s.seal("hello", LinkJson.hello(phoneHello(app))) }
             else -> throw LinkError(LinkError.BAD_FRAME, "unknown message ${m.type}")
         }
+    }
+
+    /**
+     * A one-use PIN made on the watch: check it (fresh, not seen before, sane PIN and expiry), keep only its hash,
+     * log it, and answer so the watch shows the PIN only once it's saved.
+     */
+    @Synchronized fun onOneUse(ctx: Context, g: OneUseGrant, via: String): OneUseAck {
+        val app = ctx.applicationContext
+        val now = System.currentTimeMillis()
+        val p = prefs(app)
+        val seen = (p.getString("one_use_seen", "") ?: "").split(',').filter { it.isNotBlank() }
+        val phone = Build.MODEL ?: "Phone"
+        OneUseLink.problem(g, now) { it in seen }?.let { why ->
+            // the same grant again (the watch retried over the other link): still fine if it's saved and unused
+            if (why == "already used") return Store.get(app).oneUse.value.firstOrNull { it.id == g.id && it.live(now) }
+                ?.let { OneUseAck(g.id, true, it.expiresAt, phone = phone) } ?: OneUseAck(g.id, false, why = why, phone = phone)
+            Store.get(app).addLog(LogEntry("", "One-use PIN", now, Outcome.FAILED, "watch ($via)", listOf("✗ Refused a one-use PIN from the watch: $why")))
+            return OneUseAck(g.id, false, why = why, phone = phone)
+        }
+        p.edit().putString("one_use_seen", (seen + g.id).takeLast(60).joinToString(",")).commit()
+        val pin = com.greywolf.relay.core.OneUse.make(g.pin, g.label, com.greywolf.relay.core.OneUsePin.WATCH, now, g.ttlMs, id = g.id)
+        Store.get(app).addOneUse(pin)
+        val until = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(pin.expiresAt))
+        Store.get(app).addLog(LogEntry("", "One-use PIN", now, Outcome.RAN, "watch ($via)", listOf("✓ Your watch made a one-use PIN (works once, until $until)")))
+        return OneUseAck(g.id, true, pin.expiresAt, phone = phone)
     }
 
     fun runRule(ctx: Context, r: RunRule) {
@@ -329,6 +355,11 @@ class PhoneWearListener : WearableListenerService() {
         when (e.path) {
             Paths.RUN_RULE -> runCatching { WatchLink.runRule(this, LinkJson.run(LinkJson.obj(e.data))) }
             Paths.APPROVE_REPLY -> runCatching { WatchApproval.onReply(ApprovalJson.reply(LinkJson.obj(e.data))) }
+            Paths.ONE_USE -> runCatching {
+                val ack = WatchLink.onOneUse(this, OneUseLink.grant(LinkJson.obj(e.data)), "Bluetooth / cloud")
+                val src = e.sourceNodeId
+                kotlinx.coroutines.runBlocking { runCatching { DataLayer.send(this@PhoneWearListener, src, Paths.ONE_USE_ACK, LinkJson.bytes(OneUseLink.ack(ack))) } }
+            }
             Paths.HELLO -> runCatching {
                 WatchLink.onWatchHello(this, LinkJson.hello(LinkJson.obj(e.data)))
                 WatchLink.flushNow(this)

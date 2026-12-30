@@ -33,6 +33,8 @@ import com.greywolf.relay.core.LogEntry
 import com.greywolf.relay.core.Outcome
 import com.greywolf.relay.core.PinHash
 import com.greywolf.relay.core.LockGate
+import com.greywolf.relay.core.OneUse
+import com.greywolf.relay.core.OneUsePin
 import com.greywolf.relay.core.UnlockMethod
 import com.greywolf.relay.core.WatchAsk
 import com.greywolf.relay.core.WatchFlow
@@ -103,6 +105,7 @@ object LockOverlay {
             setContent {
                 RelayTheme {
                     val w by ask.collectAsState()
+                    val oneUse by store.oneUse.collectAsState()
                     val c = LocalContext.current
                     val photo = remember(style.bgPhoto, style.blur) { if (style.bg == "photo") LockPhoto.load(c, style.bgPhoto, style.blur) else null }
                     LockScreen(
@@ -111,9 +114,10 @@ object LockOverlay {
                         onSubmit = { pin -> tryUnlock(ctx, pin) },
                         onEmergency = { emergency(ctx) },
                         watch = w,
-                        onUsePin = { ask.value = WatchFlow.usePin(ask.value); log(ctx, "Chose “Use PIN instead”") },
+                        onUsePin = { if (WatchFlow.pinOffered(ask.value)) { ask.value = WatchFlow.usePin(ask.value); log(ctx, "Chose “Use PIN instead”") } },
                         onAskAgain = { startAsk(ctx, style, again = true) },
                         photo = photo,
+                        oneUseLens = OneUse.lengths(oneUse, System.currentTimeMillis()),
                     )
                 }
             }
@@ -151,7 +155,7 @@ object LockOverlay {
 
     /**
      * Ask the watch: send a signed, one-time request over every link; show "Check your watch"; if the watch hasn't
-     * put the prompt up within 3 s (or no watch is paired, or it says no, or the request runs out) show the PIN pad
+     * put the prompt up within the lock's wait (default 20 s; or no watch is paired, or it says no, or the request runs out) show the PIN pad
      * with a short line why. Approvals are only accepted for the current request id.
      */
     private fun startAsk(ctx: Context, style: LockStyle, again: Boolean) {
@@ -195,11 +199,11 @@ object LockOverlay {
             while (isActive) {
                 delay(250)
                 val before = ask.value
-                val after = WatchFlow.tick(before, System.currentTimeMillis())
+                val after = WatchFlow.tick(before, System.currentTimeMillis(), style.pinAfterSec * 1000L)
                 if (after != before) {
                     ask.value = after
                     if (after is WatchAsk.Fallback) log(app, when (after.why) {
-                        WatchAsk.Why.NOT_CONNECTED -> "Watch didn't answer within 3 s → PIN" + if (style.method == UnlockMethod.BOTH) " only" else ""
+                        WatchAsk.Why.NOT_CONNECTED -> "Watch didn't answer within ${WatchFlow.reachTimeout(style.pinAfterSec * 1000L) / 1000} s → PIN" + if (style.method == UnlockMethod.BOTH) " only" else ""
                         WatchAsk.Why.TIMED_OUT -> "No answer on the watch before the request expired"
                         else -> "Watch: ${after.why}"
                     })
@@ -231,6 +235,14 @@ object LockOverlay {
         val lo = lockout ?: Lockout(style.tries, style.waitSec * 1000L).also { lockout = it }
         lo.blockedFor(now).takeIf { it > 0 }?.let { return PinResult.Wrong("Too many tries. Wait ${waitText(it)}.") }
         if (!PinHash.verify(pin, st.pinHash)) {
+            // a one-use PIN opens any Relay lock once (whatever the unlock method), then it's gone
+            Store.get(ctx).consumeOneUse(pin, now)?.let { used ->
+                lo.hit()
+                log(ctx, "Unlocked with a one-use PIN" + (if (used.label.isNotBlank()) " “${used.label}”" else "") +
+                    if (used.from == OneUsePin.WATCH) " (made on the watch)" else " (set on the phone)")
+                unlockNow(ctx)
+                return PinResult.Unlocked
+            }
             val wait = lo.miss(now)
             return if (wait > 0) { log(ctx, "Wrong PIN ${style.tries}× → locked out for ${waitText(wait)}", Outcome.FAILED); PinResult.Wrong("Too many tries. Wait ${waitText(wait)}.") }
             else PinResult.Wrong(if (lo.left <= 2) "Wrong PIN · ${lo.left} ${if (lo.left == 1) "try" else "tries"} left" else "Wrong PIN")

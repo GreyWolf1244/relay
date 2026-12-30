@@ -85,8 +85,11 @@ fun LockScreen(
     initialDigits: String = "",
     live: Boolean = true,
     keySeed: Long = remember { System.nanoTime() },
+    /** Lengths of live one-use PINs, so the keypad lets them be typed. */
+    oneUseLens: Set<Int> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
+    val entry = KeyEntry(style, oneUseLens)
     var digits by remember { mutableStateOf(initialDigits) }
     var error by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -163,9 +166,15 @@ fun LockScreen(
                 Text("Swipe Approve on your watch to unlock.", style = T.small, color = C.Text.copy(alpha = 0.6f), textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(22.dp))
-                Text("Use PIN instead", style = T.bodyStrong, color = accent,
-                    modifier = Modifier.clip(CircleShape).border(1.dp, accent.copy(alpha = 0.45f), CircleShape).clickable(role = Role.Button, onClick = onUsePin)
-                        .padding(horizontal = 18.dp, vertical = 11.dp))
+                // "Use PIN instead" only appears after the lock's wait (default 20 s); the space is kept so nothing jumps
+                Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.animation.AnimatedVisibility(WatchFlow.pinOffered(watch), enter = androidx.compose.animation.fadeIn(tween(400)),
+                        exit = androidx.compose.animation.fadeOut(tween(150))) {
+                        Text("Use PIN instead", style = T.bodyStrong, color = accent,
+                            modifier = Modifier.clip(CircleShape).border(1.dp, accent.copy(alpha = 0.45f), CircleShape).clickable(role = Role.Button, onClick = onUsePin)
+                                .padding(horizontal = 18.dp, vertical = 11.dp))
+                    }
+                }
                 Spacer(Modifier.weight(1f))
             } else {
                 // ---- PIN ----
@@ -174,7 +183,7 @@ fun LockScreen(
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.height(22.dp).graphicsLayer { translationX = shake.value }, horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    repeat(style.dots(digits.length)) { i ->
+                    repeat(entry.dots(digits.length)) { i ->
                         val filled = i < digits.length
                         if (!style.hideDigits && filled) Text(digits[i].toString(), style = T.title.copy(fontSize = 19.sp), color = accent, modifier = Modifier.width(13.dp),
                             textAlign = TextAlign.Center)
@@ -199,9 +208,9 @@ fun LockScreen(
                                             buzz(HapticFeedbackType.TextHandleMove)
                                             error = null
                                             if (k == "⌫") digits = digits.dropLast(1)
-                                            else if (digits.length < style.maxDigits) {
+                                            else if (digits.length < entry.maxDigits) {
                                                 digits += k
-                                                if (style.autoSubmit && digits.length == style.pinLen) submit()
+                                                if (entry.autoSubmit && digits.length == style.pinLen) submit()
                                             }
                                         }),
                                     contentAlignment = Alignment.Center,
@@ -221,7 +230,7 @@ fun LockScreen(
                     modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onEmergency).padding(horizontal = 12.dp, vertical = 12.dp))
                 Spacer(Modifier.weight(1f))
                 val canAsk = keypad && canAskAgain(style, watch)
-                if (keypad && !style.autoSubmit) {
+                if (keypad && !entry.autoSubmit) {
                     Text("Unlock", style = T.bodyStrong, color = if (digits.length >= 4) accent else C.Text.copy(alpha = 0.25f),
                         modifier = Modifier.clip(CircleShape).clickable(enabled = digits.length >= 4, role = Role.Button) { submit() }
                             .padding(horizontal = 14.dp, vertical = 12.dp))
@@ -230,7 +239,7 @@ fun LockScreen(
                         modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onAskAgain).padding(horizontal = 12.dp, vertical = 12.dp))
                 }
             }
-            if (keypad && !style.autoSubmit && canAskAgain(style, watch)) {
+            if (keypad && !entry.autoSubmit && canAskAgain(style, watch)) {
                 Text("Ask watch again", style = T.small, color = accent,
                     modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onAskAgain).padding(horizontal = 12.dp, vertical = 6.dp))
             }

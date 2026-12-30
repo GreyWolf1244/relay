@@ -32,11 +32,14 @@ data class LockStyle(
     // Unlock method
     val method: UnlockMethod = UnlockMethod.PIN,
     val watchTtlSec: Int = 60,
+    /** "Approve on watch": how long the lock waits before it offers "Use PIN instead" (0 = right away). */
+    val pinAfterSec: Int = 20,
 ) {
     companion object {
         val TRY_CHOICES = listOf(3, 5, 8, 10)
         val WAIT_CHOICES = listOf(15, 30, 60, 300, 600)
         val TTL_CHOICES = listOf(30, 60, 120)
+        val PIN_AFTER_CHOICES = listOf(0, 10, 20, 30)
 
         fun from(p: Map<String, String>): LockStyle {
             fun s(k: String, d: String) = p[k]?.takeIf { it.isNotBlank() } ?: d
@@ -64,12 +67,13 @@ data class LockStyle(
                 waitSec = i("wait", 30).coerceIn(10, 3600),
                 method = UnlockMethod.of(p["unlock"]),
                 watchTtlSec = i("watchTtl", 60).coerceIn(10, 180),
+                pinAfterSec = i("pinAfter", 20).coerceIn(0, 60),
             )
         }
 
         /** The keys [from] reads (everything except the PIN hash). */
         val KEYS = listOf("bg", "bgColor", "bgGradient", "bgPhoto", "bgBlur", "bgDim", "accent", "clock", "date", "title", "message", "owner",
-            "pinLen", "keys", "shuffle", "haptics", "hide", "tries", "wait", "unlock", "watchTtl", "auto")
+            "pinLen", "keys", "shuffle", "haptics", "hide", "tries", "wait", "unlock", "watchTtl", "pinAfter", "auto")
     }
 
     /** The PIN dots to draw: the fixed length, or the typed length (at least 4) for an any-length PIN. */
@@ -137,10 +141,10 @@ class Lockout(private val tries: Int, private val waitMs: Long) {
 sealed interface WatchAsk {
     /** Nothing asked (PIN-only lock). */
     data object Off : WatchAsk
-    /** Request sent at [since]; the watch hasn't said the prompt is up yet. */
-    data class Reaching(val since: Long) : WatchAsk
-    /** The watch shows "Unlock phone?" until [deadline]. */
-    data class Waiting(val deadline: Long) : WatchAsk
+    /** Request sent at [since]; the watch hasn't said the prompt is up yet. [pinOffered]: "Use PIN instead" is showing. */
+    data class Reaching(val since: Long, val pinOffered: Boolean = false) : WatchAsk
+    /** The watch shows "Unlock phone?" until [deadline] (asked at [since]). */
+    data class Waiting(val deadline: Long, val since: Long = 0, val pinOffered: Boolean = false) : WatchAsk
     data object Approved : WatchAsk
     data class Fallback(val why: Why, val lateShown: Boolean = false) : WatchAsk
 
@@ -148,21 +152,37 @@ sealed interface WatchAsk {
 }
 
 object WatchFlow {
+    /** The shortest wait for the watch to put its prompt up before the PIN pad shows (when "Use PIN instead" is offered right away). */
     const val REACH_TIMEOUT_MS = com.greywolf.relay.link.Approvals.REACH_TIMEOUT_MS
+
+    /**
+     * How long to wait for the watch to say its prompt is up before giving up on it: the "Use PIN instead" delay
+     * (default 20 s), and never less than 3 s. A watch that is plainly not there (none paired, every link failed)
+     * doesn't wait: see [start] and [sendFailed].
+     */
+    fun reachTimeout(pinAfterMs: Long) = maxOf(REACH_TIMEOUT_MS, pinAfterMs)
 
     fun start(now: Long, hasWatch: Boolean): WatchAsk = if (hasWatch) WatchAsk.Reaching(now) else WatchAsk.Fallback(WatchAsk.Why.NO_WATCH)
 
-    fun tick(s: WatchAsk, now: Long): WatchAsk = when (s) {
-        is WatchAsk.Reaching -> if (now - s.since >= REACH_TIMEOUT_MS) WatchAsk.Fallback(WatchAsk.Why.NOT_CONNECTED) else s
-        is WatchAsk.Waiting -> if (now >= s.deadline) WatchAsk.Fallback(WatchAsk.Why.TIMED_OUT) else s
+    fun tick(s: WatchAsk, now: Long, pinAfterMs: Long = 0): WatchAsk = when (s) {
+        is WatchAsk.Reaching -> when {
+            now - s.since >= reachTimeout(pinAfterMs) -> WatchAsk.Fallback(WatchAsk.Why.NOT_CONNECTED)
+            !s.pinOffered && now - s.since >= pinAfterMs -> s.copy(pinOffered = true)
+            else -> s
+        }
+        is WatchAsk.Waiting -> when {
+            now >= s.deadline -> WatchAsk.Fallback(WatchAsk.Why.TIMED_OUT)
+            !s.pinOffered && now - s.since >= pinAfterMs -> s.copy(pinOffered = true)
+            else -> s
+        }
         else -> s
     }
 
-    /** Every link failed (no watch reachable at all): don't wait out the 3 s. */
+    /** Every link failed (no watch reachable at all): don't wait. */
     fun sendFailed(s: WatchAsk): WatchAsk = if (s is WatchAsk.Reaching) WatchAsk.Fallback(WatchAsk.Why.NOT_CONNECTED) else s
 
     fun shown(s: WatchAsk, deadline: Long): WatchAsk = when (s) {
-        is WatchAsk.Reaching -> WatchAsk.Waiting(deadline)
+        is WatchAsk.Reaching -> WatchAsk.Waiting(deadline, s.since, s.pinOffered)
         // it reached the watch after we gave up waiting: keep the keypad, but say the watch is asking now
         is WatchAsk.Fallback -> if (s.why == WatchAsk.Why.NOT_CONNECTED) s.copy(lateShown = true) else s
         else -> s
@@ -177,7 +197,10 @@ object WatchFlow {
 
     fun denied(s: WatchAsk): WatchAsk = if (s is WatchAsk.Approved || s is WatchAsk.Off) s else WatchAsk.Fallback(WatchAsk.Why.DENIED)
 
-    fun usePin(s: WatchAsk): WatchAsk = if (s is WatchAsk.Reaching || s is WatchAsk.Waiting) WatchAsk.Fallback(WatchAsk.Why.CHOSE_PIN) else s
+    /** "Use PIN instead": only once it's offered (after the lock's delay, default 20 s). */
+    fun usePin(s: WatchAsk): WatchAsk = if (pinOffered(s)) WatchAsk.Fallback(WatchAsk.Why.CHOSE_PIN) else s
+
+    fun pinOffered(s: WatchAsk) = (s as? WatchAsk.Reaching)?.pinOffered == true || (s as? WatchAsk.Waiting)?.pinOffered == true
 
     /** The keypad is visible (PIN typed alone, or as the second factor). */
     fun keypadVisible(m: UnlockMethod, s: WatchAsk): Boolean = when (m) {
@@ -208,9 +231,11 @@ object WatchFlow {
 /** When may the phone open? */
 object LockGate {
     /**
+     * - A one-use PIN (set on the phone or made on the watch) opens any of them once; that's checked before this.
      * - PIN only: the right PIN.
      * - Approve on watch: the watch's approval, or the right PIN (always there as the fallback).
-     * - Watch and PIN: both. If the watch can't be reached at all (none paired / not connected within 3 s, and it
+     * - Watch and PIN: both. If the watch can't be reached at all (none paired / every link failed / no answer within
+     *   the wait, and it
      *   didn't come through late) the PIN alone opens it, and the screen says so. A denial or an unanswered prompt
      *   keeps it shut until the watch is asked again.
      */
@@ -238,4 +263,76 @@ object Keypad {
         val d = if (shuffle) digits.shuffled(java.util.Random(seed)) else digits
         return d.take(9) + "" + d[9] + "⌫"
     }
+}
+
+/**
+ * A PIN that opens any Relay lock once, then is gone. Set on the phone (Settings › One-use PINs) or made on the watch
+ * and sent over the watch link. Only a salted PBKDF2 hash is kept, like the lock's own PIN.
+ */
+data class OneUsePin(
+    val id: String,
+    val label: String,
+    val hash: String,
+    val len: Int,
+    val createdAt: Long,
+    /** 0 = no expiry. */
+    val expiresAt: Long,
+    /** "phone" or "watch". */
+    val from: String = PHONE,
+) {
+    fun live(now: Long) = expiresAt == 0L || now < expiresAt
+    companion object { const val PHONE = "phone"; const val WATCH = "watch" }
+}
+
+object OneUse {
+    const val MAX_ACTIVE = 5
+    private const val H = 3_600_000L
+    /** Phone: how long a new one-use PIN lasts (0 = until used). */
+    val PHONE_EXPIRY = listOf(H, 24 * H, 7 * 24 * H, 0L)
+    /** Watch: shorter, because it's made on the spot. */
+    val WATCH_EXPIRY = listOf(10 * 60_000L, H, 24 * H)
+
+    fun validPin(p: String) = p.length in 4..8 && p.all { it.isDigit() }
+
+    /** A random PIN that isn't a run (1111) or a straight (1234 / 4321). */
+    fun generate(len: Int = 6, rnd: java.security.SecureRandom = java.security.SecureRandom()): String {
+        while (true) {
+            val p = buildString { repeat(len) { append(rnd.nextInt(10)) } }
+            if (!weak(p)) return p
+        }
+    }
+
+    fun weak(p: String): Boolean {
+        if (p.toSet().size == 1) return true
+        val d = p.zipWithNext { a, b -> b - a }.toSet()
+        return d == setOf(1) || d == setOf(-1)
+    }
+
+    fun make(pin: String, label: String, from: String, now: Long, ttlMs: Long, id: String = newId()): OneUsePin =
+        OneUsePin(id, label.trim().take(40), PinHash.hash(pin), pin.length, now, if (ttlMs > 0) now + ttlMs else 0, from)
+
+    fun newId(): String = java.util.UUID.randomUUID().toString().take(12)
+
+    fun active(l: List<OneUsePin>, now: Long) = l.filter { it.live(now) }
+
+    /** Adds [p], dropping expired ones and, past [MAX_ACTIVE], the oldest. */
+    fun add(l: List<OneUsePin>, p: OneUsePin, now: Long): List<OneUsePin> =
+        (active(l, now).filterNot { it.id == p.id } + p).sortedBy { it.createdAt }.takeLast(MAX_ACTIVE)
+
+    /** The live one-use PIN this typed PIN matches, if any. */
+    fun match(pin: String, l: List<OneUsePin>, now: Long): OneUsePin? =
+        active(l, now).firstOrNull { it.len == pin.length && PinHash.verify(pin, it.hash) }
+
+    /** Lengths of live one-use PINs (the keypad has to let them be typed). */
+    fun lengths(l: List<OneUsePin>, now: Long): Set<Int> = active(l, now).map { it.len }.toSet()
+}
+
+/**
+ * How the keypad takes digits once one-use PINs exist: a fixed-length lock still unlocks as the last digit lands,
+ * unless a live one-use PIN has a different length; then it takes up to the longest and shows the Unlock button.
+ */
+data class KeyEntry(val style: LockStyle, val oneUseLens: Set<Int> = emptySet()) {
+    val autoSubmit get() = style.autoSubmit && oneUseLens.all { it == style.pinLen }
+    val maxDigits get() = maxOf(style.maxDigits, oneUseLens.maxOrNull() ?: 0)
+    fun dots(typed: Int) = if (autoSubmit) style.pinLen else maxOf(if (style.pinLen > 0) style.pinLen else 4, typed)
 }

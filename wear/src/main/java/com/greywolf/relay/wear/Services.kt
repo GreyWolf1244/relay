@@ -67,6 +67,7 @@ class RelayWearListener : WearableListenerService() {
         when (e.path) {
             Paths.APPROVE_REQ -> runCatching { ApproveHub.receiveFromDataLayer(this, com.greywolf.relay.link.ApprovalJson.req(LinkJson.obj(e.data)), e.sourceNodeId) }
                 .onFailure { Log.w("RelayWear", "bad approval request", it) }
+            Paths.ONE_USE_ACK -> runCatching { OneUseHub.onAck(com.greywolf.relay.link.OneUseLink.ack(LinkJson.obj(e.data))) }
             Paths.APPROVE_CANCEL -> runCatching { ApproveHub.cancel(this, LinkJson.obj(e.data).optString("id")) }
             Paths.NOTIFY -> runCatching { Notifier.receive(this, LinkJson.note(LinkJson.obj(e.data))) }.onFailure { Log.w("RelayWear", "bad note", it) }
             // the phone asking who's there: answer with this watch's version, then update the status

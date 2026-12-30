@@ -4,6 +4,11 @@ import android.content.Context
 import com.greywolf.relay.core.LogEntry
 import com.greywolf.relay.core.RelayJson
 import com.greywolf.relay.core.Rule
+import com.greywolf.relay.core.OneUse
+import com.greywolf.relay.core.OneUsePin
+import com.greywolf.relay.core.PinHash
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -102,6 +107,37 @@ class Store private constructor(private val ctx: Context) {
         prefs.edit().putBoolean("lock_active", s.active).putString("lock_hash", s.pinHash).putString("lock_msg", s.message)
             .putLong("lock_until", s.until).putString("lock_rule", s.ruleName)
             .putString("lock_style", org.json.JSONObject(s.style as Map<*, *>).toString()).putString("lock_rule_id", s.ruleId).commit()
+    }
+
+    // ---- one-use PINs ----
+    private val _oneUse = MutableStateFlow(read("one_use.json") { oneUseFrom(it) } ?: emptyList())
+    /** Live and expired one-use PINs (hashes only); expired ones are dropped on the next change. */
+    val oneUse: StateFlow<List<OneUsePin>> = _oneUse.asStateFlow()
+
+    @Synchronized fun addOneUse(p: OneUsePin) = saveOneUse(OneUse.add(_oneUse.value, p, System.currentTimeMillis()))
+    @Synchronized fun removeOneUse(id: String) = saveOneUse(_oneUse.value.filterNot { it.id == id })
+
+    /** Checks [pin] against the live one-use PINs; a match is removed at once (it works once) and returned. */
+    @Synchronized fun consumeOneUse(pin: String, now: Long = System.currentTimeMillis()): OneUsePin? {
+        val hit = OneUse.match(pin, _oneUse.value, now) ?: return null
+        saveOneUse(OneUse.active(_oneUse.value, now).filterNot { it.id == hit.id })
+        return hit
+    }
+
+    private fun saveOneUse(l: List<OneUsePin>) {
+        _oneUse.value = l
+        write("one_use.json", JSONArray().apply {
+            l.forEach { put(JSONObject().put("id", it.id).put("label", it.label).put("hash", it.hash).put("len", it.len)
+                .put("at", it.createdAt).put("exp", it.expiresAt).put("from", it.from)) }
+        }.toString())
+    }
+
+    private fun oneUseFrom(t: String): List<OneUsePin> = JSONArray(t).let { a ->
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            OneUsePin(o.optString("id"), o.optString("label"), o.optString("hash"), o.optInt("len"), o.optLong("at"), o.optLong("exp"),
+                o.optString("from").ifBlank { OneUsePin.PHONE })
+        }.filter { PinHash.isSet(it.hash) && it.len in 4..8 }
     }
 
     companion object {

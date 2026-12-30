@@ -71,6 +71,7 @@ private fun WearRoot(act: ComponentActivity, openNote: String?) {
                 },
                 onUpdates = { nav.navigate("updates") },
                 onClear = { WatchHub.clear() },
+                onOneUse = { OneUseHub.reset(); nav.navigate("oneuse") },
             )
         }
         composable("note/{id}") { e ->
@@ -87,6 +88,14 @@ private fun WearRoot(act: ComponentActivity, openNote: String?) {
         composable("pair") {
             DisposableEffect(Unit) { onDispose { LanService.stopPairing(act) } }
             PairScreen(pair, now, onDone = { WatchHub.setPair(PairUi.Off); nav.popBackStack() })
+        }
+        composable("oneuse") {
+            val ou by OneUseHub.ui.collectAsStateWithLifecycle()
+            var ttl by remember { mutableLongStateOf(ONE_USE_TTLS[1]) }
+            // the PIN is forgotten when you leave this screen
+            DisposableEffect(Unit) { onDispose { OneUseHub.reset() } }
+            OneUseScreen(ou, ONE_USE_TTLS, ttl, { ttl = it }, onMake = { act.lifecycleScope.launch { OneUseHub.make(act, ttl) } },
+                onDone = { OneUseHub.reset(); nav.popBackStack() })
         }
         composable("updates") {
             val a = UplinkMachine.primary(up)
@@ -110,3 +119,6 @@ private fun updateLine(s: UplinkState, now: Long): String = when (s) {
     is UplinkState.UpToDate -> "Up to date"
     else -> "Check for a new version"
 }
+
+/** How long a watch-made one-use PIN lasts: 10 min, 1 h, 1 day. */
+private val ONE_USE_TTLS = listOf(10 * 60_000L, 3_600_000L, 24 * 3_600_000L)

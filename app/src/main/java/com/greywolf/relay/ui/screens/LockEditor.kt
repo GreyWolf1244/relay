@@ -234,11 +234,16 @@ fun LockEditor(
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Raised)) {
                     MethodRow(UnlockMethod.PIN, "Type your PIN.", style.method) { set("unlock", it.key) }
                     Divider()
-                    MethodRow(UnlockMethod.WATCH, "Your watch asks “Unlock phone?”. If it isn't connected within 3 seconds, the PIN pad shows. “Use PIN instead” is always there.",
+                    MethodRow(UnlockMethod.WATCH, "Your watch asks “Unlock phone?”. “Use PIN instead” appears after the wait below. If no watch is connected at all, the PIN pad shows right away.",
                         style.method) { set("unlock", it.key) }
                     Divider()
                     MethodRow(UnlockMethod.BOTH, "Both are needed. If the watch can't be reached at all, the PIN alone opens it, and the lock screen says so.",
                         style.method) { set("unlock", it.key) }
+                }
+                if (style.method == UnlockMethod.WATCH) {
+                    Label("Offer “Use PIN instead” after")
+                    ChoiceRow(LockStyle.PIN_AFTER_CHOICES.filter { it <= style.watchTtlSec }.map { it.toString() to if (it == 0) "Right away" else "$it s" },
+                        style.pinAfterSec.toString(), { set("pinAfter", it) })
                 }
                 if (style.method.usesWatch) {
                     Label("The watch's request lasts")
@@ -246,6 +251,8 @@ fun LockEditor(
                     Text("Needs Relay on your watch, linked in Settings › Watch (Bluetooth, or the PIN-paired Wi-Fi link).",
                         style = T.small, color = C.Muted, modifier = Modifier.padding(top = 10.dp))
                 }
+                Text("One-use PINs (Settings › One-use PINs, or made on your watch) open this lock once, whichever method you pick.",
+                    style = T.small, color = C.Muted, modifier = Modifier.padding(top = 10.dp))
             }
         }
 
